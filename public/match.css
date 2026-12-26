@@ -361,3 +361,149 @@ aside button {
     font-size: 12px;
   }
 }
+.introducing {
+  overflow: hidden;
+}
+#intro {
+  background:
+    radial-gradient(ellipse at 18% 12%, #2c6aff 0, transparent 45%),
+    radial-gradient(ellipse at 80% 93%, #ee3642 0, transparent 44%),
+    linear-gradient(162deg, #0d2773 23%, #0a1830 49%, #501427 50%, #861e36);
+  grid-template-rows: 1fr 3fr 1fr;
+}
+#intro:before {
+  background:
+    repeating-linear-gradient(115deg, #ffffff00 0 35px, #ffffff0d 36px 37px),
+    linear-gradient(115deg, transparent 47%, #ffffff22 50%, transparent 53%);
+  animation-duration: 4s;
+}
+#intro .rivals {
+  width: 100%;
+  font-size: min(14.5vw, 62px, 11vh);
+  letter-spacing: -0.025em;
+}
+#intro .rivals span {
+  transform: rotate(-5deg);
+  animation: teamIn 0.7s cubic-bezier(0.2, 0.75, 0.23, 1) both;
+}
+#intro .rivals span:last-child {
+  animation-delay: 0.32s;
+  --from: 80%;
+}
+#intro .rivals i {
+  display: grid;
+  place-items: center;
+  margin: 22px auto;
+  position: relative;
+  width: 76px;
+  height: 76px;
+  isolation: isolate;
+  font: 36px sport;
+  color: #0b1b31;
+  text-shadow: none;
+  transform: rotate(-8deg);
+}
+#intro i img {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  transform: scale(1.4);
+  animation: spinIn 1.35s ease-out both;
+  box-shadow: 0 6px 20px #0004;
+}
+#intro i:after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 12px;
+  background: #c4fc52;
+  border-radius: 50%;
+}
+#skip {
+  min-height: 46px;
+  padding-inline: 20px;
+  border: 1px solid #ffffff58;
+  border-radius: 28px;
+  background: #0e193d55;
+}
+@keyframes spinIn {
+  from {
+    transform: translateX(-240px) rotate(-540deg) scale(0.6);
+  }
+  to {
+    transform: rotate(20deg) scale(1.4);
+  }
+}
+@keyframes teamIn {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from, -80%)) rotate(-5deg);
+  }
+}
+.checkTabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 3px;
+  border-radius: 12px;
+  background: #e5e8df;
+  gap: 2px;
+}
+.checkTabs button {
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 42px;
+  background: transparent;
+  border: 0;
+  padding: 4px;
+}
+.checkTabs [aria-pressed="true"] {
+  background: #fff;
+  color: #11493e;
+  box-shadow: 0 1px 4px #10263614;
+}
+.accessNote {
+  padding: 14px;
+  background: #e1eee7;
+  border-radius: 12px;
+}
+@media (max-height: 440px) {
+  #intro .rivals i {
+    margin: 0 auto;
+    transform: scale(0.7);
+  }
+  #intro strong {
+    font-size: 22px;
+  }
+}
+.upcoming {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  margin: 12px 0;
+}
+.upcoming small {
+  margin: 0;
+  color: #4f5d62;
+  font-size: 10px;
+}
+.upcoming span {
+  padding: 6px 7px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.next0 {
+  color: #16429e;
+  background: #e0eaff;
+}
+.next1 {
+  color: #982443;
+  background: #ffe1e4;
+}
+@media (max-width: 350px) {
+  .upcoming span {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+}

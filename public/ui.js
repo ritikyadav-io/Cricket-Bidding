@@ -1,10 +1,17 @@
 const intro = document.getElementById("intro");
-const dismiss = () => intro.remove();
+const dismiss = () => {
+  intro.remove();
+  document.body.classList.remove("introducing");
+};
+document.body.classList.add("introducing");
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") dismiss();
+});
 document.getElementById("skip").onclick = dismiss;
 if (
   location.hash.startsWith("#watch=") ||
   location.hash.startsWith("#regulars=") ||
-  location.hash.startsWith("#list=") ||
+  new URLSearchParams(location.search).has("panel") ||
   matchMedia("(prefers-reduced-motion: reduce)").matches
 )
   dismiss();

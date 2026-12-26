@@ -7,6 +7,7 @@ const normalize = (p) => p.trim().replace(/\s+/g, " ").toLowerCase();
 const newDay = () => ({
   ...fresh(),
   rosterLoaded: state.rosterLoaded,
+  syncedNames: state.syncedNames,
   previous: state.players.length ? [...state.players] : state.previous,
   regulars: state.regulars,
   roles: state.roles,
@@ -110,7 +111,6 @@ function rivalry() {
 }
 function dataPage() {
   return (
-    button("Load 22 regulars", "loadlist", "link") +
     "<h1>Match data</h1><p>Saved on this device.</p>" +
     (state.stage === 0
       ? "<h3>Player list</h3><p>Import an .xlsx file with a Name column. Role and Playing are optional.</p>" +
@@ -293,8 +293,6 @@ function actions(cmd, i) {
       .map((v, j) => '<option value="' + j + '">' + esc(v) + "</option>")
       .join("");
   switch (cmd) {
-    case "loadlist":
-    case "unlock":
     case "kitreset":
     case "kitclear":
     case "water":
@@ -305,10 +303,12 @@ function actions(cmd, i) {
       scrollTo(0, 0);
       break;
     case "all":
+      attendanceFilter = "all";
       state.players = [...state.regulars];
       state.shared = "";
       break;
     case "none":
+      attendanceFilter = "all";
       state.players = [];
       state.shared = "";
       break;

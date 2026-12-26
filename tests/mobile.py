@@ -47,7 +47,9 @@ with sync_playwright() as w, TemporaryDirectory() as temp:
     assert p.is_disabled('footer button')
     p.select_option('main select',index=1)
     assert p.is_enabled('footer button')
-    inspect('odd')
+    c('filter-in');assert p.locator('.people button').count()==7
+    c('filter-out');assert p.locator('.people button').count()==0
+    c('filter-all');inspect('odd')
     c('tab-Roster');inspect('roster')
     p.fill('input[type=search]','Delta')
     assert p.locator('article:visible').count()==1

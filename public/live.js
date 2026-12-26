@@ -150,6 +150,7 @@ function drawRoom() {
     `<div class="pitch"><small>${r.snake ? "Snake" : "Classic"} · ${r.picks.length}/${r.picks.length + available.length} picks</small><h1>${title}</h1>
  <p>${r.result ? esc(scoreLine(r.result)) : latest ? esc(latest.player) + " joined " + teams[latest.role] : teams[r.caller] + " called " + (r.call ? "tails" : "heads") + " · " + (r.face ? "Tails" : "Heads") + " · " + teams[r.first] + " first"}</p>
  <progress max="${r.picks.length + available.length}" value="${r.picks.length}"></progress></div>
+ ${r.waiting ? "" : upNext(r.first, r.snake, r.picks.length, available.length)}
  ${r.ticket ? act("Invite " + teams[1 - r.host], "captain", "dark wide") : ""}
  ${(r.canJoin || (!r.official && ticket)) && r.waiting && r.role < 0 ? act("Accept seat · " + teams[1 - r.host], "accept", "dark wide") : ""}
  ${r.official && r.role < 0 && !r.canJoin ? '<a class="access" target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fpanel%3D1">Captain sign-in</a>' : ""}
@@ -173,7 +174,14 @@ function drawRoom() {
         )
       : "") +
     (r.role === 2 || r.role === r.host ? act("End room", "end", "link") : "");
-  if (r.result && r.role >= 0 && !state.history.some((m) => m.room === r.id)) {
+  if (
+    r.result &&
+    r.role >= 0 &&
+    !state.history.some(
+      (m) => m.room === r.id && m.note === scoreLine(r.result),
+    )
+  ) {
+    state.history = state.history.filter((m) => m.room !== r.id);
     state.history.unshift({
       room: r.id,
       winner: r.result.winner,

@@ -48,4 +48,11 @@ const server = createServer(async (req, res) => {
     res.end(await readFile(new URL("./public/404.html", import.meta.url)));
   }
 });
-server.listen(Number(process.env.PORT || 3000), "0.0.0.0");
+server.listen(
+  Number(
+    process.argv.includes("--port")
+      ? process.argv[process.argv.indexOf("--port") + 1]
+      : process.env.PORT || 3000,
+  ),
+  "0.0.0.0",
+);

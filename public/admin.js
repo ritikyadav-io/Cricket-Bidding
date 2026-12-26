@@ -74,6 +74,8 @@ async function loadPanel(data) {
   main.innerHTML = '<div class="skeleton">Checking team access…</div>';
   try {
     panelData = data || (await request("panel"));
+    if (panelData.role >= 0)
+      syncRegulars([...panelData.defaults, ...panelData.extra]);
     if (page === "Admin") render();
   } catch {
     main.innerHTML =
@@ -159,3 +161,24 @@ document.addEventListener("click", async (e) => {
   }
 });
 if (!watching && new URLSearchParams(location.search).has("panel")) loadPanel();
+
+if (
+  !watching &&
+  !new URLSearchParams(location.search).has("panel") &&
+  !hash.has("list") &&
+  !hash.has("regulars") &&
+  !["localhost", "127.0.0.1"].includes(location.hostname)
+) {
+  request("panel")
+    .then((data) => {
+      if (data.role < 0 || watching) return;
+      if (syncRegulars([...data.defaults, ...data.extra])) {
+        const entry = $("main form input");
+        const draft = entry?.value;
+        render();
+        if (entry && draft && $("main form input"))
+          $("main form input").value = draft;
+      }
+    })
+    .catch(() => {});
+}

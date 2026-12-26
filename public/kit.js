@@ -21,27 +21,13 @@ async function openList(input) {
         ),
       ),
     );
-    const saved = new Set(state.regulars.map(normalize));
-    const missing = names.filter((n) => !saved.has(normalize(n)));
-    if (state.regulars.length + missing.length > 500)
-      return notice("Roster full. Make space in Players first.");
-    state.regulars.push(...missing);
-    state.rosterLoaded = true;
-    modal.close();
-    page = "Play";
-    render();
-    notice("22 regulars ready · Tap names to mark attendance");
+    syncRegulars(names, !state.syncedNames?.length);
+    if (state.stage > 0) page = "Roster";
   } catch {
-    notice("Check your private roster link or code.");
+    notice("This roster link is invalid. Sign in through Admin.");
+  } finally {
+    render();
   }
-}
-function listDialog() {
-  show(
-    "Load regulars",
-    '<p>Enter the private roster link or its code. Your existing players stay saved.</p><label>Roster link or code<input type="password" autocomplete="off" id="listKey"></label>',
-    "unlock",
-    "Load list",
-  );
 }
 const equipment = [
   ["Cricket balls", "tennis cricket ball", 2],
@@ -113,8 +99,6 @@ function refreshKit() {
   }
 }
 function kitAction(cmd) {
-  if (cmd === "loadlist") return listDialog();
-  if (cmd === "unlock") return openList($("#listKey").value);
   if (cmd === "kitreset")
     return show(
       "Reset supplies?",

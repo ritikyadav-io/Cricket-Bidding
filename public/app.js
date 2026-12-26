@@ -72,24 +72,64 @@ function jersey(i) {
 function footer(label, action, title, disabled = false) {
   return `<footer><div><b>${label}</b><button class="primary" data-action="${action}" ${disabled ? "disabled" : ""}>${title} →</button></div></footer>`;
 }
+function syncRegulars(names, restore = false) {
+  const known = new Set(state.regulars.map(normalize));
+  const seen = new Set(
+    Array.isArray(state.syncedNames) ? state.syncedNames : [],
+  );
+  const additions = names.filter(
+    (n) => !known.has(normalize(n)) && (restore || !seen.has(normalize(n))),
+  );
+  if (state.regulars.length + additions.length > 500) {
+    notice("Roster full. Make space in Players first.");
+    return false;
+  }
+  state.regulars.push(...additions);
+  state.syncedNames = [...new Set(names.map(normalize))];
+  return additions.length > 0;
+}
+let attendanceFilter = "all";
 function attendance() {
-  const { players, shared, regulars } = state;
-  const odd = players.length % 2;
-  const count = regulars.length;
-  const selected = new Set(players);
-  const previous = state.previous?.some((p) => regulars.includes(p));
+  const { players, regulars, shared } = state,
+    odd = players.length % 2,
+    selected = new Set(players);
+  const count = regulars.length,
+    previous = state.previous?.some((p) => regulars.includes(p));
+  const controls = `<form><input maxlength="30000" aria-label="Player names" placeholder="New player" required><button class="dark">+ Add player</button></form>
+ <div class="quick">${button("Import list", "excel", "link")}${button("Paste names", "paste", "link")}${previous ? button("Last lineup", "last", "link") : ""}</div>`;
+  const rows = regulars
+    .map((p, i) => {
+      const present = selected.has(p);
+      if (attendanceFilter !== "all" && present !== (attendanceFilter === "in"))
+        return "";
+      return `<button data-action="toggle-${i}" aria-pressed="${present}"><span aria-hidden="true">${present ? "✓" : "+"}</span><b>${esc(p)}</b></button>`;
+    })
+    .join("");
   return `<div class="attendance">
-  <div class="row"><h1>Who's playing?</h1><span class="count">${players.length + 2} in</span></div>
-  <p>Both captains are in. Choose players, then select one or two phones at the toss.</p>
-  <form><input maxlength="30000" aria-label="Player names" placeholder="New player" required><button class="dark">+ Add player</button></form>
-  <div class="quick">${button("Import list", "excel", "link")}${button("Paste names", "paste", "link")}${previous ? button("Last lineup", "last", "link") : ""}</div>
-  <div class="row rosterBar">
-    ${odd && players.length > 1 ? '<select aria-label="Shared player"><option value="">Choose shared player</option>' + players.map((p, i) => `<option value="${i}" ${shared === p ? "selected" : ""}>Shared · ${esc(p)}</option>`).join("") + "</select>" : `<span class="tag">Regulars · ${count}</span>`}
-    ${count ? button(selected.size === count ? "Clear all" : "Select all", selected.size === count ? "none" : "all", "link") : ""}
-  </div>
-  ${count ? '<div class="people">' + regulars.map((p, i) => `<button data-action="toggle-${i}" aria-pressed="${selected.has(p)}"><span aria-hidden="true">${selected.has(p) ? "✓" : "+"}</span><b>${esc(p)}</b></button>`).join("") + "</div>" + button("Edit regulars", "tab-Roster", "link") : button("Load 22 regulars", "loadlist", "dark wide") + "<p>Use your private roster code once, then tap names here each match.</p>"}
-  </div>
-  ${footer(size() + " a side" + (odd ? " + 1 shared" : ""), "next", "Continue to toss", players.length < 2 || (odd && !shared))}`;
+ <div class="row"><h1>Who's playing?</h1><span class="count">${players.length + 2} in</span></div>
+ <p>Dariya and Mishra are in. Tap a name to add or remove it.</p>
+ ${
+   count
+     ? `<div class="checkTabs" aria-label="Filter regulars">${[
+         ["all", "All", count],
+         ["in", "Playing", selected.size],
+         ["out", "To check", count - selected.size],
+       ]
+         .map(
+           ([k, label, total]) =>
+             `<button data-action="filter-${k}" aria-pressed="${attendanceFilter === k}">${label} ${total}</button>`,
+         )
+         .join("")}</div>
+ <div class="row rosterBar">
+ ${odd && players.length > 1 ? '<select aria-label="Shared player"><option value="">Choose shared player</option>' + players.map((p, i) => `<option value="${i}" ${shared === p ? "selected" : ""}>Shared · ${esc(p)}</option>`).join("") + "</select>" : `<span class="tag">Regulars · ${count}</span>`}
+ ${button(selected.size === count ? "Clear all" : "Select all", selected.size === count ? "none" : "all", "link")}
+ </div>
+ ${rows ? '<div class="people">' + rows + "</div>" : '<p class="empty">' + (attendanceFilter === "in" ? "Tap All to choose your first player." : "Everyone is in.") + "</p>"}
+ <div class="row">${button("Edit regulars", "tab-Roster", "link")}${button("Share attendance", "roll", "link")}</div>`
+     : '<p class="accessNote">Team admins can <a href="/?panel=1">sign in</a> to see their regulars. For a new group, add names below.</p>'
+ }
+ ${controls}</div>
+ ${footer(size() + " a side" + (odd ? " + 1 shared" : ""), "next", "Continue to toss", players.length < 2 || (odd && !shared))}`;
 }
 function medallion(face = 0) {
   return `<div class="arena" aria-label="${face ? "Tails" : "Heads"}"><div class="token ${face ? "tail" : ""}">
@@ -118,10 +158,31 @@ function toss() {
     footer(size() + " a side", "flip", "Flip · 1 phone", state.call == null)
   );
 }
+function upNext(first, snake, n, left) {
+  if (left < 2) return "";
+  return (
+    '<div class="upcoming" aria-label="Next picks"><small>Next</small>' +
+    Array.from({ length: Math.min(left - 1, 3) }, (_, i) => {
+      const pick = n + i + 1;
+      const team = first ^ (snake ? Math.floor((pick + 1) / 2) % 2 : pick % 2);
+      return (
+        '<span class="next' +
+        team +
+        '">' +
+        (pick + 1) +
+        " · " +
+        captains[team] +
+        "</span>"
+      );
+    }).join("") +
+    "</div>"
+  );
+}
 function draft(locked = false) {
   const n = state.picks.length,
     done = !pool().length;
   return `<h1>${locked ? "Final squads" : done ? "Review teams" : teams[owner(n)] + " picks"}</h1>
+  ${upNext(state.first, state.snake, n, pool().length)}
   ${
     done
       ? ""
@@ -215,6 +276,7 @@ function show(title, body, action, label) {
   modal.showModal();
 }
 function add(text) {
+  attendanceFilter = "all";
   const players = [...state.players],
     regulars = [...state.regulars];
   function reject() {
@@ -269,7 +331,7 @@ document.onsubmit = (e) => {
   e.preventDefault();
 
   add($("main input").value);
-  $("main input").focus();
+  if (!modal.open) $("main form input")?.focus();
 };
 document.onchange = (e) => {
   if (modal.contains(e.target) || e.target.id === "itemSearch") return;
@@ -289,6 +351,21 @@ document.onclick = async (e) => {
       return actions(cmd, i);
     case "close":
       return;
+    case "filter":
+      attendanceFilter = i;
+      break;
+    case "roll": {
+      const text = [
+        "Prime Draft · " + (state.players.length + 2) + " playing",
+        ...captains,
+        ...state.players.map((n) => (n === state.shared ? n + " (shared)" : n)),
+      ].join("\n");
+      if (navigator.share) return navigator.share({ text }).catch(() => {});
+      return show(
+        "Attendance",
+        '<textarea readonly rows="9">' + esc(text) + "</textarea>",
+      );
+    }
     case "paste":
       return show(
         "Paste names",
@@ -372,6 +449,7 @@ document.onclick = async (e) => {
         "Start over",
       );
     case "clear":
+      attendanceFilter = "all";
       state = newDay();
       page = "Play";
       break;
@@ -399,7 +477,8 @@ $("#date").textContent = new Date().toLocaleDateString("en-GB", {
   day: "numeric",
   month: "short",
 });
-if (!location.hash.startsWith("#watch=")) render();
+if (!location.hash.startsWith("#watch=") && !location.hash.startsWith("#list="))
+  render();
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   if (navigator.serviceWorker.controller)
     navigator.serviceWorker.addEventListener(
