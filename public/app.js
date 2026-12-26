@@ -1,6 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 const main = $("main"),
-  modal = $("dialog");
+  modal = $("#action");
 const teams = ["Prime Dariya", "Prime Mishra"];
 const captains = ["Dariya", "Mishra"];
 const fresh = () => ({
@@ -65,11 +65,11 @@ function attendance() {
   const odd = players.length % 2;
   const saved = regulars.filter((p) => !players.includes(p));
   return `<h1>Who's playing today?</h1><p>Dariya and Mishra are in as captains. Add the rest below.</p>
-  <form><input aria-label="Player names" placeholder="Name or list of names" required><button class="dark">+ Add player</button></form>
+  <form><input maxlength="30000" aria-label="Player names" placeholder="Player names" required><button class="dark">+ Add player</button></form>
   <div class="tools">${button("Paste list", "paste")}${button("Excel list", "excel")}${button("Roster", "tab-Roster")}</div>
   <div class="row"><span class="tag">Playing · ${players.length + 2}</span>${button("Manage data", "tab-Data", "link")}</div>
   ${odd ? '<label>Shared player for both teams<select><option value="">Choose one…</option>' + players.map((p, i) => `<option value="${i}" ${shared === p ? "selected" : ""}>${esc(p)}</option>`).join("") + "</select></label>" : ""}
-  ${players.map((p, i) => `<article><span class="avatar">${esc([...p][0].toUpperCase())}</span><b>${esc(p)}</b>${button("Edit", "edit-" + regulars.indexOf(p), "link")}<button aria-label="Remove player ${i + 1}" data-action="remove-${i}">×</button></article>`).join("") || '<p class="empty">Add at least two players to start the toss.</p>'}
+  ${players.map((p, i) => `<article><span class="avatar">${esc([...p][0].toUpperCase())}</span><b>${esc(p)}</b>${button("Edit", "edit-" + regulars.indexOf(p), "link")}<button aria-label="Remove ${esc(p).replaceAll('"', "&quot;")} from attendance" data-action="remove-${i}">×</button></article>`).join("") || '<p class="empty">Add at least two players to start the toss.</p>'}
   ${saved.length ? "<h3>Regulars</h3>" + grid(saved.map((p) => button("+ " + esc(p), "add-" + regulars.indexOf(p))).join("")) : ""}
   ${footer(size() + " a side" + (odd ? " + 1 shared" : ""), "next", "Continue to toss", players.length < 2 || (odd && !shared))}`;
 }
@@ -132,11 +132,17 @@ function draft(locked = false) {
 function render() {
   try {
     localStorage.prime = JSON.stringify(state);
+    $("#saveError").hidden = true;
   } catch {
-    $("#date").textContent = "Saving unavailable";
+    $("#saveError").hidden = false;
   }
   window.publishDraft?.();
   tabs();
+  document.querySelector("aside .active")?.setAttribute("aria-current", "page");
+  document.title =
+    (page === "Play"
+      ? ["Attendance", "Toss", "Draft", "Squads"][state.stage]
+      : page) + " · Prime Draft";
   if (page !== "Play") {
     main.innerHTML = { Roster: roster, Rivalry: rivalry, Data: dataPage }[
       page
@@ -174,14 +180,27 @@ function show(title, body, action, label) {
     grid(
       button("Close", "close") + (action ? button(label, action, "dark") : ""),
     );
+  modal.setAttribute("aria-label", title);
   modal.showModal();
 }
 function add(text) {
+  const players = [...state.players],
+    regulars = [...state.regulars];
+  function reject() {
+    state.players = players;
+    state.regulars = regulars;
+    show(
+      "Check your list",
+      "Use up to 48 characters per name, 99 guests per entry and 500 saved players. No changes were made.",
+    );
+  }
+  if (text.length > 30000) return reject();
   const known = new Set(
     [...captains, ...state.players].map((p) => p.toLowerCase()),
   );
   let guest = 1;
   for (let p of text.split(/[,;\n\\]/)) {
+    if (/\+\s*\d{3,}\s*$/.test(p)) return reject();
     const extra = p.match(/\+\s*(\d{1,2})\s*$/);
     if (extra) p = p.slice(0, extra.index);
     p = p
@@ -189,11 +208,13 @@ function add(text) {
       .replace(/^\d+[.)]\s*/, "")
       .replace(/\s+/g, " ");
     if (!p || teams.some((t) => normalize(t) === normalize(p))) continue;
+    if (p.length > 48) return reject();
     if (extra)
       for (let j = 0; j < Number(extra[1]); j++) {
         while (known.has("random " + guest)) guest++;
         const g = "Random " + guest++;
         if (!state.regulars.includes(g)) state.regulars.push(g);
+        if (state.regulars.length > 500) return reject();
         state.players.push(g);
         known.add(normalize(g));
       }
@@ -201,19 +222,23 @@ function add(text) {
     const name =
       state.regulars.find((r) => r.toLowerCase() === p.toLowerCase()) || p;
     if (!state.regulars.includes(name)) state.regulars.push(name);
+    if (state.regulars.length > 500) return reject();
     state.players.push(name);
     known.add(name.toLowerCase());
   }
+  if (players.length === state.players.length)
+    return show(
+      "Check names",
+      "Enter a new player or add a surname for a duplicate.",
+    );
   if (!(state.players.length % 2)) state.shared = "";
   render();
 }
 document.onsubmit = (e) => {
   e.preventDefault();
-  const before = state.players.length;
+
   add($("main input").value);
   $("main input").focus();
-  if (before === state.players.length)
-    show("Check names", "Enter a new player or add a surname for a duplicate.");
 };
 document.onchange = (e) => {
   if (modal.contains(e.target)) return;
@@ -224,7 +249,7 @@ document.onchange = (e) => {
   render();
 };
 document.onclick = async (e) => {
-  const action = e.target.dataset.action;
+  const action = e.target.closest("[data-action]")?.dataset.action;
   if (!action || watching) return;
   const [cmd, i] = action.split("-");
   modal.close();

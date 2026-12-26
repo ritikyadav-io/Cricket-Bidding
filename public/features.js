@@ -38,7 +38,7 @@ function roster() {
   );
 }
 document.oninput = (e) => {
-  if (e.target.type === "search")
+  if (e.target.type === "search") {
     document
       .querySelectorAll("article")
       .forEach(
@@ -47,9 +47,17 @@ document.oninput = (e) => {
             normalize(e.target.value),
           )),
       );
+    $("#emptySearch")?.remove();
+    if (!document.querySelector("article:not([hidden])"))
+      e.target.insertAdjacentHTML(
+        "afterend",
+        '<p id="emptySearch" role="status">No matching players. Try another name.</p>',
+      );
+  }
 };
 function rivalry() {
   const h = state.history;
+  const wins = (t) => h.filter((m) => m.winner === t).length;
   return (
     "<h1>Rivalry</h1>" +
     grid(
@@ -59,8 +67,9 @@ function rivalry() {
             "<section>" +
             t +
             "<h1>" +
-            h.filter((m) => m.winner === t).length +
-            " wins</h1></section>",
+            wins(t) +
+            (wins(t) === 1 ? " win" : " wins") +
+            "</h1></section>",
         )
         .join(""),
     ) +
@@ -168,7 +177,7 @@ async function importSheet(file) {
     ["name", "player", "player name"].includes(v),
   );
   if (col < 1) throw Error();
-  const names = new Set(captains.map(normalize));
+  const names = new Set([...captains, ...teams].map(normalize));
   let skip = 0;
   const rows = [];
   sheet.eachRow((r, i) => {
@@ -205,6 +214,12 @@ async function importSheet(file) {
       playing: !["no", "false", "0", "absent"].includes(status),
     });
   });
+  if (
+    rows.some((r) => r.name.length > 48) ||
+    new Set([...state.regulars, ...rows.map((r) => r.name)].map(normalize))
+      .size > 500
+  )
+    throw Error();
   if (!rows.length || rows.length > 500) throw Error();
   pending = rows;
   show(
@@ -237,11 +252,24 @@ function validBackup(s) {
     s &&
     [0, 1, 2, 3].includes(s.stage) &&
     list(s.regulars) &&
+    s.regulars.length <= 500 &&
+    s.regulars.every((p) => p.trim() && p.length <= 48) &&
+    new Set([...captains, ...s.regulars].map(normalize)).size ===
+      s.regulars.length + 2 &&
     list(s.players) &&
     list(s.picks) &&
     s.players.every((p) => s.regulars.includes(p)) &&
     s.picks.every((p) => s.players.includes(p) && p !== s.shared) &&
     str(s.shared) &&
+    (s.stage === 0 ||
+      (s.players.length >= 2 &&
+        Boolean(s.shared) === Boolean(s.players.length % 2))) &&
+    (s.stage >= 2 || !s.picks.length) &&
+    (s.stage !== 3 ||
+      s.picks.length + Number(Boolean(s.shared)) === s.players.length) &&
+    [0, 1, undefined].includes(s.caller) &&
+    [0, 1, undefined].includes(s.call) &&
+    [0, 1, undefined].includes(s.face) &&
     (!s.shared || s.players.includes(s.shared)) &&
     [undefined, null, 0, 1].includes(s.first) &&
     (s.stage < 2 || s.first != null) &&
@@ -264,6 +292,10 @@ function chooseFile(excel) {
   input.onchange = async () => {
     try {
       const f = input.files[0];
+      if (!f) return;
+      modal.innerHTML =
+        '<div class="skeleton" role="status">Checking file…</div>';
+      modal.showModal();
       if (f.size > 5000000) throw Error();
       if (excel) return await importSheet(f);
       pending = JSON.parse(await f.text());
@@ -282,7 +314,7 @@ function chooseFile(excel) {
       show(
         "Check file",
         excel
-          ? "Use the Excel template with 1–500 names and Yes or No for Playing. Maximum 5 MB."
+          ? "Use the Excel template with 1–500 names (48 characters each) and Yes or No for Playing. Maximum 5 MB."
           : "Choose a valid Prime Draft JSON backup under 5 MB.",
       );
     }
@@ -355,11 +387,15 @@ function actions(cmd, i) {
       const n = $("#name").value.trim().replace(/\s+/g, " ");
       if (
         !n ||
+        n.length > 48 ||
         [...captains, ...state.regulars.filter((v) => v !== p)].some(
           (v) => normalize(v) === normalize(n),
         )
       )
-        return show("Name unavailable", "Enter a unique name.");
+        return show(
+          "Name unavailable",
+          "Enter a unique name up to 48 characters.",
+        );
       state.regulars[i] = n;
       if (lineup.includes(p)) lineup[lineup.indexOf(p)] = n;
       if (state.shared === p) state.shared = n;

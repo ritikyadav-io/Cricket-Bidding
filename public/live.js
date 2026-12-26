@@ -92,7 +92,8 @@ function idle(message = "") {
   live.querySelector("button").onclick = start;
 }
 function start() {
-  live.textContent = "Connecting…";
+  live.innerHTML =
+    '<div role="status" class="skeleton">Connecting to room…</div>';
   socket = new WebSocket(
     (location.protocol === "https:" ? "wss://" : "ws://") +
       location.host +

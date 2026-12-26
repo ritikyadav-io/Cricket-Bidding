@@ -10,7 +10,7 @@ with sync_playwright() as w:
  p.goto(url)
  p.wait_for_selector("#intro");p.wait_for_selector("#intro",state="detached",timeout=6500)
  p.click("#install");p.wait_for_selector("#installer");p.click("#later")
- p.click("#menu");p.click("#drawer button:first-child")
+ p.click("#menu");p.click("#drawer > button")
  p.fill("main input","Player B + 21");p.press("main input","Enter")
  def c(a):p.click('[data-action="'+a+'"]')
  assert p.locator('article').count()==22

@@ -14,14 +14,16 @@ const installButton = document.getElementById("install");
 const nativeButton = document.getElementById("native");
 let installEvent;
 function menuOpen(open) {
-  drawer.hidden = !open;
+  if (!open && drawer.open) drawer.close();
   menuButton.setAttribute("aria-expanded", String(open));
   menuButton.setAttribute(
     "aria-label",
     open ? "Close navigation" : "Open navigation",
   );
   if (!open) return;
-  drawer.replaceChildren();
+  drawer.innerHTML =
+    '<div class="row"><strong>PRIME DRAFT</strong><button id="closeMenu" aria-label="Close navigation">×</button></div>';
+  drawer.querySelector("button").onclick = () => menuOpen(false);
   for (const item of document.querySelectorAll("aside button")) {
     const link = item.cloneNode(true);
     link.onclick = () => menuOpen(false);
@@ -32,8 +34,21 @@ function menuOpen(open) {
   download.download = "Players.xlsx";
   download.textContent = "Download Excel template ↓";
   drawer.append(download);
+  drawer.showModal();
 }
-menuButton.onclick = () => menuOpen(drawer.hidden);
+menuButton.onclick = () => menuOpen(!drawer.open);
+drawer.oncancel = () => menuOpen(false);
+drawer.onclick = (e) => {
+  if (e.target === drawer && e.clientX > drawer.getBoundingClientRect().right)
+    menuOpen(false);
+};
+const network = document.getElementById("network");
+function updateNetwork() {
+  network.hidden = navigator.onLine;
+}
+addEventListener("online", updateNetwork);
+addEventListener("offline", updateNetwork);
+updateNetwork();
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") menuOpen(false);
 });

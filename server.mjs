@@ -24,13 +24,17 @@ const server = createServer(async (req, res) => {
     });
     res.end(bytes);
   } catch {
-    res.writeHead(404);
-    res.end();
+    res.writeHead(404, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+    });
+    res.end(await readFile(new URL("./public/404.html", import.meta.url)));
   }
 });
 const rooms = new Map();
 const ws = new WebSocketServer({ server, path: "/room", maxPayload: 65536 });
 ws.on("connection", (socket) => {
+  socket.on("error", () => socket.terminate());
   const id = randomUUID();
   let room,
     last = 0;

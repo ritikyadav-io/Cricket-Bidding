@@ -1,4 +1,4 @@
-const key = "prime-v7";
+const key = "prime-v9";
 self.oninstall = (e) =>
   e.waitUntil(
     caches
@@ -7,6 +7,7 @@ self.oninstall = (e) =>
         c.addAll([
           "./",
           "index.html",
+          "404.html",
           "style.css",
           "live.js",
           "ui.js",
@@ -27,7 +28,29 @@ self.onfetch = (e) =>
     caches
       .open(key)
       .then((c) => c.match(e.request))
-      .then((hit) => hit || fetch(e.request)),
+      .then(async (hit) => {
+        if (hit) return hit;
+        try {
+          const response = await fetch(e.request);
+          if (response.status === 404 && e.request.mode === "navigate") {
+            const missing = await caches.match("./404.html");
+            return new Response(missing.body, {
+              status: 404,
+              headers: missing.headers,
+            });
+          }
+          return response;
+        } catch {
+          if (e.request.mode !== "navigate") return Response.error();
+          const path = new URL(e.request.url).pathname;
+          if (path === "/" || path === "/index.html") return caches.match("./");
+          const missing = await caches.match("./404.html");
+          return new Response(missing.body, {
+            status: 404,
+            headers: missing.headers,
+          });
+        }
+      }),
   );
 self.onactivate = (e) =>
   e.waitUntil(

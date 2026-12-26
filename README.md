@@ -32,3 +32,17 @@ Local browser storage holds attendance and history. Backups and roster downloads
 - tests/smoke.py exercises the mobile flow with Python Playwright and Chromium. Run PORT=3000 python tests/smoke.py against the running app. Set CHROMIUM to override /usr/bin/chromium.
 
 Change the cache version in public/sw.js when updating offline assets.
+
+## Mobile verification
+
+Install Python Playwright and Chromium. With the Node server running, use the following commands from the project directory.
+
+```sh
+python tests/smoke.py
+python tests/mobile.py
+python tests/limits.py
+```
+
+The smoke test uses two fresh browser sessions. The mobile suite checks five viewport sizes and supports an optional SHOTS output directory for screenshots. Sharing is simulated to verify the outgoing text. Native installation, the OS share sheet and device-specific WebRTC connectivity still require device testing.
+
+The roster allows 500 saved players, 48 UTF-16 code units per name and up to 99 guests per +N entry. Files are limited to 5 MB. The live server permits 31 spectators per room and 250 characters per message.

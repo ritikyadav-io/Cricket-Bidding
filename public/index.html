@@ -39,12 +39,18 @@
         <button id="install">↓ Install</button>
       </div>
     </header>
-    <div id="drawer" hidden></div>
+    <dialog id="drawer" aria-label="Main navigation"></dialog>
+    <div id="network" role="status" hidden>
+      Offline · Drafts still save on this device
+    </div>
+    <div hidden id="saveError" role="alert">
+      Changes aren’t saving. Download a backup from Data before leaving.
+    </div>
     <aside aria-label="Sections"></aside>
     <div id="live"></div>
-    <main></main>
+    <main><div class="skeleton" role="status">Loading your match…</div></main>
     <dialog id="action"></dialog>
-    <dialog id="installer">
+    <dialog id="installer" aria-label="Install Prime Draft">
       <img src="192.png" width="58" alt="" />
       <h1>Install Prime Draft</h1>
       <p>
