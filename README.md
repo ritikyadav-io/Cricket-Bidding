@@ -49,3 +49,9 @@ python tests/limits.py
 Run node tests/rooms.mjs to test both storage adapters. The smoke test uses three fresh browser sessions. The mobile suite checks five viewport sizes and supports an optional SHOTS output directory for screenshots. Sharing is simulated to verify the outgoing text. Native installation, the OS share sheet and device-specific connectivity still require device testing.
 
 The roster allows 500 saved players, 48 UTF-16 code units per name and up to 99 guests per +N entry. Files are limited to 5 MB. The live server permits 250 characters per message.
+
+## Match supplies
+
+Kit stores each device’s checklist and total locally. The default water count follows attendance until adjusted or packed. Auto water restores that behavior. The shopping list includes only unpacked quantities. Prices and delivery are handled entirely by the store. No retailer credentials, payment or checkout APIs are used.
+
+Regulars can be unlocked from a private list link. The published app carries an encrypted list. Only distribute the private link to people allowed to see every name. Public spectator links never include the roster key.

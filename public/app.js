@@ -87,7 +87,7 @@ function attendance() {
     ${odd && players.length > 1 ? '<select aria-label="Shared player"><option value="">Choose shared player</option>' + players.map((p, i) => `<option value="${i}" ${shared === p ? "selected" : ""}>Shared · ${esc(p)}</option>`).join("") + "</select>" : `<span class="tag">Regulars · ${count}</span>`}
     ${count ? button(selected.size === count ? "Clear all" : "Select all", selected.size === count ? "none" : "all", "link") : ""}
   </div>
-  ${count ? '<div class="people">' + regulars.map((p, i) => `<button data-action="toggle-${i}" aria-pressed="${selected.has(p)}"><span aria-hidden="true">${selected.has(p) ? "✓" : "+"}</span><b>${esc(p)}</b></button>`).join("") + "</div>" + button("Edit regulars", "tab-Roster", "link") : '<p class="empty">Add names or import your player list to get started.</p>'}
+  ${count ? '<div class="people">' + regulars.map((p, i) => `<button data-action="toggle-${i}" aria-pressed="${selected.has(p)}"><span aria-hidden="true">${selected.has(p) ? "✓" : "+"}</span><b>${esc(p)}</b></button>`).join("") + "</div>" + button("Edit regulars", "tab-Roster", "link") : button("Load 22 regulars", "loadlist", "dark wide") + "<p>Use your private roster code once, then tap names here each match.</p>"}
   </div>
   ${footer(size() + " a side" + (odd ? " + 1 shared" : ""), "next", "Continue to toss", players.length < 2 || (odd && !shared))}`;
 }
@@ -170,9 +170,13 @@ function render() {
       ? ["Attendance", "Toss", "Draft", "Squads"][state.stage]
       : page) + " · Prime Draft";
   if (page !== "Play") {
-    main.innerHTML = { Roster: roster, Rivalry: rivalry, Data: dataPage }[
-      page
-    ]();
+    main.innerHTML = {
+      Roster: roster,
+      Rivalry: rivalry,
+      Kit: supplies,
+      Data: dataPage,
+    }[page]();
+    if (page === "Kit") refreshKit();
     return;
   }
   const stages = ["Players", "Toss", "Draft", "Squads"];
@@ -267,7 +271,7 @@ document.onsubmit = (e) => {
   $("main input").focus();
 };
 document.onchange = (e) => {
-  if (modal.contains(e.target)) return;
+  if (modal.contains(e.target) || e.target.id === "itemSearch") return;
   if (e.target.tagName !== "SELECT") return;
   if (state.stage === 0) state.shared = state.players[e.target.value] || "";
   else if (e.target.id === "caller") state.caller = e.target.selectedIndex;

@@ -232,3 +232,57 @@ body:has(#board) main {
     font-size: 29px;
   }
 }
+aside {
+  gap: 0;
+  padding-inline: 5px;
+}
+aside button {
+  font-size: 13px;
+  padding-inline: 2px;
+}
+.supply {
+  gap: 6px;
+  padding: 5px 8px;
+}
+.supply input {
+  width: 21px;
+  height: 21px;
+  min-height: 21px;
+  accent-color: #125446;
+  flex: none;
+}
+.supply:has(:checked) b {
+  text-decoration: line-through;
+  color: #62716b;
+}
+.supply b {
+  font-size: 14px;
+}
+.supply button {
+  background: #edf2ec;
+  color: #164738;
+  padding: 0;
+}
+.supply output {
+  min-width: 25px;
+  text-align: center;
+  font-weight: 700;
+}
+.shops a {
+  display: grid;
+  place-items: center;
+  background: #ffda45;
+  color: #172e23;
+  min-height: 48px;
+  border-radius: 12px;
+  text-decoration: none;
+}
+.shops a + a {
+  background: #541490;
+  color: white;
+}
+#shareValue {
+  font-size: 17px;
+  color: #105343;
+  font-weight: 700;
+}

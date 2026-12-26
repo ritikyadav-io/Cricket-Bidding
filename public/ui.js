@@ -4,6 +4,7 @@ document.getElementById("skip").onclick = dismiss;
 if (
   location.hash.startsWith("#watch=") ||
   location.hash.startsWith("#regulars=") ||
+  location.hash.startsWith("#list=") ||
   matchMedia("(prefers-reduced-motion: reduce)").matches
 )
   dismiss();

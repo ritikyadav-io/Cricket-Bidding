@@ -14,7 +14,7 @@ const newDay = () => ({
   snake: state.snake,
 });
 function tabs() {
-  $("aside").innerHTML = ["Play", "Roster", "Rivalry", "Data"]
+  $("aside").innerHTML = ["Play", "Roster", "Kit", "Rivalry", "Data"]
     .map((t) =>
       button(
         { Roster: "Players", Rivalry: "Results" }[t] || t,
@@ -110,6 +110,7 @@ function rivalry() {
 }
 function dataPage() {
   return (
+    button("Load 22 regulars", "loadlist", "link") +
     "<h1>Match data</h1><p>Saved on this device.</p>" +
     (state.stage === 0
       ? "<h3>Player list</h3><p>Import an .xlsx file with a Name column. Role and Playing are optional.</p>" +
@@ -292,6 +293,13 @@ function actions(cmd, i) {
       .map((v, j) => '<option value="' + j + '">' + esc(v) + "</option>")
       .join("");
   switch (cmd) {
+    case "loadlist":
+    case "unlock":
+    case "kitreset":
+    case "kitclear":
+    case "water":
+    case "shopping":
+      return kitAction(cmd);
     case "tab":
       page = i;
       scrollTo(0, 0);
