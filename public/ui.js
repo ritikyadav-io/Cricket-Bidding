@@ -29,11 +29,6 @@ function menuOpen(open) {
     link.onclick = () => menuOpen(false);
     drawer.append(link);
   }
-  const download = document.createElement("a");
-  download.href = "Players.xlsx";
-  download.download = "Players.xlsx";
-  download.textContent = "Download Excel template ↓";
-  drawer.append(download);
   drawer.showModal();
 }
 menuButton.onclick = () => menuOpen(!drawer.open);

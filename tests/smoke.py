@@ -12,11 +12,11 @@ with sync_playwright() as w:
  p.click("#install");p.wait_for_selector("#installer");p.click("#later")
  p.click("#menu");p.click("#drawer > button")
  p.fill("main input","Player B + 21");p.press("main input","Enter")
- def c(a):p.click('[data-action="'+a+'"]')
- assert p.locator('article').count()==22
- c('edit-0');p.fill('#name','Test');c('save-0');c('edit-0');c('forget-0');c('delete-0')
+ def c(a):p.locator('[data-action="'+a+'"]:visible').first.click()
+ assert p.locator('.people button').count()==22
+ c('tab-Roster');c('edit-0');p.fill('#name','Test');c('save-0');c('edit-0');c('forget-0');c('delete-0')
  p.reload();p.click("#skip")
- assert p.locator('article').count()==21
+ assert p.locator('.people button').count()==21
  p.fill('main input','Player A');p.press('main input','Enter')
  p.click('#live button');p.wait_for_selector('#invite')
  q.goto(url+'#watch='+p.evaluate('code'))

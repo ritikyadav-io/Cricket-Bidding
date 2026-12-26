@@ -18,6 +18,18 @@ let state = fresh();
 try {
   state = { ...fresh(), ...JSON.parse(localStorage.prime || "null") };
 } catch {}
+if (
+  window.initialRegulars?.length &&
+  !state.rosterLoaded &&
+  !location.hash.startsWith("#watch=")
+) {
+  const existing = new Set(state.regulars.map(normalize));
+  for (const player of window.initialRegulars) {
+    if (!existing.has(normalize(player)) && state.regulars.length < 500)
+      state.regulars.push(player);
+  }
+  state.rosterLoaded = true;
+}
 const esc = (value) =>
   String(value)
     .replaceAll("&", "&amp;")
@@ -63,20 +75,33 @@ function footer(label, action, title, disabled = false) {
 function attendance() {
   const { players, shared, regulars } = state;
   const odd = players.length % 2;
-  const saved = regulars.filter((p) => !players.includes(p));
-  return `<h1>Who's playing today?</h1><p>Dariya and Mishra are in as captains. Add the rest below.</p>
-  <form><input maxlength="30000" aria-label="Player names" placeholder="Player names" required><button class="dark">+ Add player</button></form>
-  <div class="tools">${button("Paste list", "paste")}${button("Excel list", "excel")}${button("Roster", "tab-Roster")}</div>
-  <div class="row"><span class="tag">Playing · ${players.length + 2}</span>${button("Manage data", "tab-Data", "link")}</div>
-  ${odd ? '<label>Shared player for both teams<select><option value="">Choose one…</option>' + players.map((p, i) => `<option value="${i}" ${shared === p ? "selected" : ""}>${esc(p)}</option>`).join("") + "</select></label>" : ""}
-  ${players.map((p, i) => `<article><span class="avatar">${esc([...p][0].toUpperCase())}</span><b>${esc(p)}</b>${button("Edit", "edit-" + regulars.indexOf(p), "link")}<button aria-label="Remove ${esc(p).replaceAll('"', "&quot;")} from attendance" data-action="remove-${i}">×</button></article>`).join("") || '<p class="empty">Add at least two players to start the toss.</p>'}
-  ${saved.length ? "<h3>Regulars</h3>" + grid(saved.map((p) => button("+ " + esc(p), "add-" + regulars.indexOf(p))).join("")) : ""}
+  const count = regulars.length;
+  const selected = new Set(players);
+  const previous = state.previous?.some((p) => regulars.includes(p));
+  return `<div class="attendance">
+  <div class="row"><h1>Who's playing?</h1><span class="count">${players.length + 2} in</span></div>
+  <p>Dariya and Mishra are already in.</p>
+  <form><input maxlength="30000" aria-label="Player names" placeholder="New player" required><button class="dark">+ Add player</button></form>
+  <div class="quick">${button("Import list", "excel", "link")}${button("Paste names", "paste", "link")}${previous ? button("Last lineup", "last", "link") : ""}</div>
+  <div class="row rosterBar">
+    ${odd && players.length > 1 ? '<select aria-label="Shared player"><option value="">Choose shared player</option>' + players.map((p, i) => `<option value="${i}" ${shared === p ? "selected" : ""}>Shared · ${esc(p)}</option>`).join("") + "</select>" : `<span class="tag">Regulars · ${count}</span>`}
+    ${count ? button(selected.size === count ? "Clear all" : "Select all", selected.size === count ? "none" : "all", "link") : ""}
+  </div>
+  ${count ? '<div class="people">' + regulars.map((p, i) => `<button data-action="toggle-${i}" aria-pressed="${selected.has(p)}"><span aria-hidden="true">${selected.has(p) ? "✓" : "+"}</span><b>${esc(p)}</b></button>`).join("") + "</div>" + button("Edit regulars", "tab-Roster", "link") : '<p class="empty">Add names or import your player list to get started.</p>'}
+  </div>
   ${footer(size() + " a side" + (odd ? " + 1 shared" : ""), "next", "Continue to toss", players.length < 2 || (odd && !shared))}`;
+}
+function medallion(face = 0) {
+  return `<div class="arena" aria-label="${face ? "Tails" : "Heads"}"><div class="token ${face ? "tail" : ""}">
+  <div class="side"><span>★ PRIME ★</span><strong>H</strong>HEADS</div>
+  <div class="side reverse"><span>★ PRIME ★</span><strong>T</strong>TAILS</div>
+  </div></div>`;
 }
 function toss() {
   if (state.first != null)
     return (
-      `<div class="center"><div class="coin">${(state.face ?? state.first) ? "TAILS" : "HEADS"}</div><h1>${teams[state.first]} wins</h1><p>First pick goes to ${captains[state.first]}.</p></div>` +
+      `<div class="center">${medallion(state.face ?? state.first)}<h1>${teams[state.first]} wins</h1><p>First pick goes to ${captains[state.first]}.</p>
+      <div class="receipt"><div>Call<b>${captains[state.caller || 0]} · ${state.call ? "Tails" : "Heads"}</b></div><div>Landed<b>${(state.face ?? state.first) ? "Tails" : "Heads"}</b></div><div>Teams<b>${size()} a side</b></div></div></div>` +
       footer(
         state.snake ? "Snake draft" : "Classic draft",
         "next",
@@ -84,7 +109,7 @@ function toss() {
       )
     );
   return (
-    `<div class="center"><h1>First pick toss</h1><p>Call either side before flipping.</p><div class="coin">VS</div></div>
+    `<div class="center"><h1>First pick toss</h1><p>Call either side before flipping.</p>${medallion(state.call)}</div>
   <label>Who calls?<select id="caller"><option>Prime Dariya</option><option ${state.caller ? "selected" : ""}>Prime Mishra</option></select></label>
   ${grid(["Heads", "Tails"].map((v, j) => button(v, "call-" + j, state.call === j ? "dark" : "")).join(""))}
   <label>Pick order<select><option>Classic · A B A B</option><option ${state.snake ? "selected" : ""}>Snake · A B B A</option></select></label>
@@ -267,6 +292,10 @@ document.onclick = async (e) => {
       );
     case "import":
       return add($("textarea").value);
+    case "last":
+      state.players = state.previous.filter((p) => state.regulars.includes(p));
+      state.shared = "";
+      break;
     case "add":
       return add(state.regulars[i]);
     case "remove":
@@ -287,7 +316,16 @@ document.onclick = async (e) => {
       state.face = crypto.getRandomValues(new Uint8Array(1))[0] % 2;
       state.first = (state.caller || 0) ^ (state.call === state.face ? 0 : 1);
       render();
-      $(".coin").classList.add("flip");
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const token = $(".token"),
+          next = $("footer button");
+        next.disabled = true;
+        token.classList.add("spinning");
+        setTimeout(() => {
+          next.disabled = false;
+          token.classList.remove("spinning");
+        }, 1650);
+      }
       return;
     case "pick":
       return show(

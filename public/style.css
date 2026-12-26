@@ -867,3 +867,348 @@ dialog {
     padding-inline: 10px;
   }
 }
+
+/* Single phone-width canvas for both browser and installed mode. */
+html {
+  background: #11192b;
+}
+body,
+footer,
+#intro {
+  width: min(100%, 430px);
+  margin-inline: auto;
+}
+body {
+  min-height: 100dvh;
+  position: relative;
+  box-shadow: 0 0 70px #0003;
+}
+#intro {
+  inset: 0;
+  margin: auto;
+}
+#drawer {
+  left: max(0px, 50% - 215px);
+}
+header div {
+  height: 52px;
+  font-size: 22px;
+  padding: 0 12px;
+}
+header img {
+  width: 28px;
+}
+aside {
+  padding: 5px 10px;
+  gap: 3px;
+  border: 0;
+  background: #fff;
+}
+aside button {
+  min-height: 40px;
+  font-size: 13px;
+  border-radius: 10px;
+  padding: 4px;
+  border: 0;
+}
+aside button.active {
+  background: #eaf0ff;
+  color: #1645ce;
+}
+main {
+  padding: 0 14px calc(86px + env(safe-area-inset-bottom));
+}
+nav {
+  margin: 10px 0;
+  font-size: 10px;
+}
+#live > .row {
+  min-height: 38px;
+  font-size: 13px;
+}
+#live .link {
+  padding: 0 4px;
+  font-size: 13px;
+  min-height: 38px;
+}
+.banner {
+  border-radius: 14px;
+}
+.team {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: clamp(15px, 4.4vw, 19px);
+  padding: 15px 8px;
+}
+.team:first-child {
+  padding-right: 18px;
+}
+.team:last-child {
+  padding-left: 18px;
+}
+.team svg {
+  width: 32px;
+  height: 34px;
+  margin: 0;
+  flex: none;
+}
+.vs {
+  width: 31px;
+  font: 17px/27px sport;
+}
+main h1 {
+  font-size: 31px;
+  margin: 15px 0 5px;
+}
+main p {
+  font-size: 13px;
+  margin: 4px 0 10px;
+}
+main .attendance h1 {
+  margin: 0;
+}
+.attendance {
+  padding-top: 14px;
+}
+.count {
+  padding: 5px 11px;
+  background: #e3ebff;
+  color: #1544b3;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 750;
+}
+.quick {
+  display: flex;
+  gap: 13px;
+  border-bottom: 1px solid #dce2ed;
+}
+.quick .link {
+  padding: 4px 0;
+  font-size: 13px;
+}
+.people {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.people button {
+  justify-content: flex-start;
+  padding: 7px;
+  gap: 6px;
+  text-align: left;
+  min-height: 46px;
+  font-size: 13px;
+  border-radius: 11px;
+  overflow-wrap: anywhere;
+}
+.people b {
+  font-weight: 650;
+  min-width: 0;
+}
+.people span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #eff2f8;
+  color: #4e5e78;
+  font-size: 16px;
+}
+.people [aria-pressed="true"] {
+  background: #eaf1ff;
+  border-color: #88acff;
+  color: #103889;
+}
+.people [aria-pressed="true"] span {
+  background: #2355db;
+  color: white;
+  font-size: 14px;
+}
+footer {
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+}
+footer .primary {
+  min-height: 46px;
+}
+main:has(.arena) .banner {
+  display: none;
+}
+.arena {
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  perspective: 640px;
+  height: 150px;
+  border-radius: 19px;
+  background:
+    radial-gradient(ellipse at 50% 100%, #354476, transparent 65%),
+    linear-gradient(118deg, #143886, #111b35 48%, #721b37);
+  overflow: hidden;
+}
+.arena:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-radial-gradient(
+    circle at center,
+    transparent 0 24px,
+    #ffffff12 25px 26px,
+    transparent 27px 38px
+  );
+}
+.arena:after {
+  content: "";
+  position: absolute;
+  bottom: 8px;
+  width: 92px;
+  height: 12px;
+  background: #02060eaa;
+  border-radius: 50%;
+  filter: blur(4px);
+  z-index: -1;
+}
+.token {
+  width: 101px;
+  aspect-ratio: 1;
+  position: relative;
+  transform-style: preserve-3d;
+  --end: 0deg;
+  transform: rotateX(var(--end));
+}
+.token.tail {
+  --end: 180deg;
+}
+.side {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  transform: translateZ(3px);
+  border: 3px solid #ffe3a0;
+  box-shadow:
+    inset 0 0 0 2px #915416,
+    inset 0 0 0 4px #ffdf81,
+    inset 0 0 9px 6px #bb6c19,
+    0 3px #9f5d16;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  color: #79400a;
+  background: linear-gradient(
+    128deg,
+    #c78221,
+    #ffeb97 37%,
+    #fff5c8 46%,
+    #e9a331 74%,
+    #ffe897
+  );
+  font: 900 10px DM;
+  letter-spacing: 1px;
+  text-shadow: 0 1px #fff3c9;
+}
+.side span {
+  font-size: 8px;
+}
+.side strong {
+  font: 46px/0.98 sport;
+}
+.side.reverse {
+  transform: rotateX(180deg) translateZ(3px);
+}
+.token.spinning {
+  animation: launch 1.65s cubic-bezier(0.21, 0.6, 0.35, 1) both;
+}
+.center:has(.spinning) :is(h1, p) {
+  visibility: hidden;
+}
+@keyframes launch {
+  0% {
+    transform: rotateX(0);
+  }
+  35% {
+    transform: translateY(-10px) scale(1.19) rotateX(660deg) rotateZ(16deg);
+  }
+  82% {
+    transform: translateY(11px) rotateX(calc(1440deg + var(--end)));
+  }
+  92% {
+    transform: translateY(-4px) rotateX(calc(1454deg + var(--end)));
+  }
+  100% {
+    transform: rotateX(calc(1440deg + var(--end)));
+  }
+}
+@media (max-height: 730px) {
+  .arena {
+    height: 118px;
+  }
+  .token {
+    width: 86px;
+  }
+  .side strong {
+    font-size: 34px;
+  }
+  main:has(#caller) .grid {
+    margin: 6px 0;
+  }
+  main:has(#caller) :is(select, button) {
+    min-height: 44px;
+  }
+}
+@media (max-width: 345px) {
+  .team svg {
+    width: 24px;
+  }
+  .team {
+    gap: 3px;
+  }
+  .quick {
+    gap: 9px;
+  }
+  .quick .link {
+    font-size: 12px;
+  }
+  .people button {
+    font-size: 12px;
+  }
+}
+.rosterBar {
+  height: 50px;
+}
+.rosterBar select {
+  width: 68%;
+  padding: 6px;
+  font-size: 16px;
+  min-height: 42px;
+  border-color: #809ee9;
+}
+.rosterBar button {
+  white-space: nowrap;
+}
+.receipt {
+  background: white;
+  padding: 8px 16px;
+  border-radius: 16px;
+  margin-top: 20px;
+}
+.receipt div {
+  display: flex;
+  justify-content: space-between;
+  color: #55617a;
+  font-size: 14px;
+  padding: 12px 0;
+}
+.receipt div + div {
+  border-top: 1px solid #edf0f7;
+}
+.receipt b {
+  color: #121a30;
+}
+.center:has(.spinning) .receipt {
+  visibility: hidden;
+}

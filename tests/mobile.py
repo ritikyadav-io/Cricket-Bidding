@@ -40,10 +40,10 @@ with sync_playwright() as w, TemporaryDirectory() as temp:
     assert not p.is_visible('#drawer')
     p.click('#install');inspect('install');p.click('#later')
     c('paste');p.fill('textarea','Test, '+('A'*49));c('import')
-    assert p.is_visible('#action') and not p.locator('article').count()
+    assert p.is_visible('#action') and not p.locator('.people button[aria-pressed=true]').count()
     c('close')
     c('paste');p.fill('textarea','Alpha + 2, Bravo, Charlie, Delta, Charlie, Echo');c('import')
-    assert p.locator('article').count()==7
+    assert p.locator('.people button[aria-pressed=true]').count()==7
     assert p.is_disabled('footer button')
     p.select_option('main select',index=1)
     assert p.is_enabled('footer button')
@@ -71,14 +71,18 @@ with sync_playwright() as w, TemporaryDirectory() as temp:
     c('result');p.fill('textarea','10 runs');c('record')
     inspect('rivalry');c('view-0');c('close')
     c('tab-Data');inspect('data')
-    backup=download('backup');excel=download('export')
+    backup=download('backup')
+    excel=Path(temp)/'sample.xlsx'
+    import base64
+    encoded=p.evaluate('''async()=>{const b=new ExcelJS.Workbook();const s=b.addWorksheet('Players');s.addRow(['Name']);for(let i=1;i<=6;i++)s.addRow(['Test '+i]);return btoa(String.fromCharCode(...new Uint8Array(await b.xlsx.writeBuffer())))}''')
+    excel.write_bytes(base64.b64decode(encoded))
     upload('restore',dict(name='bad.json',mimeType='application/json',buffer=b'{}'))
     p.wait_for_selector('#action h1');c('close')
     c('reset');c('clear');c('tab-Data');upload('restore',backup);c('load')
     c('again');upload('excel',excel);inspect('import');c('apply')
-    assert p.locator('article').count()==6
+    assert p.locator('.people button[aria-pressed=true]').count()==6
     p.context.set_offline(True);p.reload()
-    assert p.is_visible('#network') and p.locator('article').count()==6
+    assert p.is_visible('#network') and p.locator('.people button[aria-pressed=true]').count()==6
     for offline in (True,False):
         p.context.set_offline(offline)
         assert p.goto(base+'no/such/page').status==404

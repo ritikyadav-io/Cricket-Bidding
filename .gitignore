@@ -8,3 +8,4 @@ __pycache__/
 *.zip
 players.json
 Prime-backup*.json
+/regulars.js

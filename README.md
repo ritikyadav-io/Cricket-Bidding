@@ -15,7 +15,7 @@ Open http://localhost:3000. Set PORT to change the port. To invite friends, open
 
 ## Match day
 
-1. Add names, paste a list, or import the Excel template under Data. The captains are already included. A suffix such as +4 adds four numbered guests.
+1. Add names, paste a list, or import an .xlsx list with a Name column under Play. The captains are already included. A suffix such as +4 adds four numbered guests.
 2. Choose a shared player for odd attendance. Select a caller, heads or tails, and classic or snake draft order.
 3. Start a room and share the invite only with trusted friends. A WebRTC data channel can mirror the scoreboard directly. The server also carries the board and text chat. Closing or refreshing the host ends the room.
 4. Confirm picks, agree on trades, lock squads, then export a poster or record a result.
@@ -26,7 +26,7 @@ Local browser storage holds attendance and history. Backups and roster downloads
 
 ## Development
 
-- public/ contains the app, install manifest, service worker, fonts, ExcelJS and blank template.
+- public/ contains the app, install manifest, service worker, fonts, ExcelJS and the default regulars configuration.
 - server.mjs serves public files and handles room messages.
 - licenses/ contains third-party notices.
 - tests/smoke.py exercises the mobile flow with Python Playwright and Chromium. Run PORT=3000 python tests/smoke.py against the running app. Set CHROMIUM to override /usr/bin/chromium.

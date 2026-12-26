@@ -20,7 +20,7 @@ with sync_playwright() as w:
     add('x'*48)
     rejected('X'*48)
     add(','.join('Player '+str(i) for i in range(499)))
-    assert p.locator('article').count()==500
+    assert p.locator('.people button').count()==500
     rejected('Overflow')
     p.click('[data-action="tab-Data"]')
     before=p.evaluate('localStorage.prime')

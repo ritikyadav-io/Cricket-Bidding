@@ -6,7 +6,8 @@ const role = (p) => state.roles["@" + p] || roles[0];
 const normalize = (p) => p.trim().replace(/\s+/g, " ").toLowerCase();
 const newDay = () => ({
   ...fresh(),
-  seeded: true,
+  rosterLoaded: state.rosterLoaded,
+  previous: state.players.length ? [...state.players] : state.previous,
   regulars: state.regulars,
   roles: state.roles,
   history: state.history,
@@ -14,7 +15,13 @@ const newDay = () => ({
 });
 function tabs() {
   $("aside").innerHTML = ["Play", "Roster", "Rivalry", "Data"]
-    .map((t) => button(t, "tab-" + t, t === page ? "active" : ""))
+    .map((t) =>
+      button(
+        { Roster: "Players", Rivalry: "Results" }[t] || t,
+        "tab-" + t,
+        t === page ? "active" : "",
+      ),
+    )
     .join("");
 }
 function roster() {
@@ -97,13 +104,11 @@ function rivalry() {
 }
 function dataPage() {
   return (
-    '<h1>Data centre</h1><p>Saved in this browser. Download a backup before changing phones or clearing browser data.</p><h3>Excel attendance</h3><p>Use the Players sheet with Name, Role and Playing columns. Only Name is required.</p><a href="Players.xlsx" download>Download Excel template ↓</a>' +
-    grid(
-      (state.stage === 0
-        ? button("Import .xlsx", "excel")
-        : "<p>Import before the toss.</p>") +
-        button("Export .xlsx", "export", "dark"),
-    ) +
+    "<h1>Match data</h1><p>Saved on this device.</p>" +
+    (state.stage === 0
+      ? "<h3>Player list</h3><p>Import an .xlsx file with a Name column. Role and Playing are optional.</p>" +
+        button("Import player list", "excel", "dark")
+      : "") +
     "<h3>Full backup</h3><p>Includes the roster, current draft and match history.</p>" +
     grid(button("Save backup", "backup") + button("Restore", "restore")) +
     "<h3>Current session</h3>" +
@@ -118,55 +123,6 @@ function saveFile(name, content) {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-}
-async function exportData() {
-  const book = new ExcelJS.Workbook();
-  function sheet(title, rows) {
-    const s = book.addWorksheet(title, {
-      views: [{ state: "frozen", ySplit: 1 }],
-    });
-    s.addRows(rows);
-    s.columns.forEach(
-      (c) =>
-        (c.width = Math.min(
-          65,
-          Math.max(18, ...c.values.slice(1).map((v) => String(v).length + 4)),
-        )),
-    );
-    const head = s.getRow(1);
-    head.height = 25;
-    head.font = { bold: true, color: { argb: "FFFFFFFF" } };
-    head.fill = {
-      type: "pattern",
-      pattern: "solid",
-      fgColor: { argb: "FF14203A" },
-    };
-    s.autoFilter = {
-      from: { row: 1, column: 1 },
-      to: { row: 1, column: rows[0].length },
-    };
-  }
-  sheet("Players", [
-    ["Name", "Role", "Playing"],
-    ...state.regulars.map((p) => [
-      p,
-      role(p),
-      state.players.includes(p) ? "Yes" : "No",
-    ]),
-  ]);
-  sheet("Squads", [
-    teams,
-    ...squads()[0].map((p, i) => [p, squads()[1][i] || ""]),
-    ...(squads()[1].length > squads()[0].length
-      ? [["", squads()[1].at(-1)]]
-      : []),
-    ["Shared", state.shared],
-  ]);
-  sheet("Results", [
-    ["Date", "Winner", "Score / notes", "Teams"],
-    ...state.history.map((m) => [m.date, m.winner, m.note, m.summary]),
-  ]);
-  saveFile("Prime-Draft.xlsx", await book.xlsx.writeBuffer());
 }
 async function importSheet(file) {
   const book = new ExcelJS.Workbook();
@@ -252,6 +208,7 @@ function validBackup(s) {
     s &&
     [0, 1, 2, 3].includes(s.stage) &&
     list(s.regulars) &&
+    (s.previous === undefined || list(s.previous)) &&
     s.regulars.length <= 500 &&
     s.regulars.every((p) => p.trim() && p.length <= 48) &&
     new Set([...captains, ...s.regulars].map(normalize)).size ===
@@ -379,6 +336,8 @@ function actions(cmd, i) {
       );
     case "delete":
       state.regulars.splice(+i, 1);
+      if (state.previous)
+        state.previous = state.previous.filter((v) => v !== p);
       state.players = lineup.filter((v) => v !== p);
       state.shared = "";
       delete state.roles["@" + p];
@@ -397,6 +356,8 @@ function actions(cmd, i) {
           "Enter a unique name up to 48 characters.",
         );
       state.regulars[i] = n;
+      if (state.previous)
+        state.previous = state.previous.map((v) => (v === p ? n : v));
       if (lineup.includes(p)) lineup[lineup.indexOf(p)] = n;
       if (state.shared === p) state.shared = n;
       delete state.roles["@" + p];
@@ -407,10 +368,6 @@ function actions(cmd, i) {
       return poster();
     case "excel":
       return chooseFile(true);
-    case "export":
-      return exportData().catch(() =>
-        show("Export failed", "Try saving a JSON backup."),
-      );
     case "backup":
       return saveFile("Prime-backup.json", JSON.stringify(state));
     case "restore":
