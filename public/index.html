@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#121a30" />
+    <title>Prime Draft • Cricket</title>
+    <link rel="manifest" href="app.webmanifest" />
+    <link rel="apple-touch-icon" href="192.png" />
+    <link rel="icon" href="192.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="ui.js"></script>
+    <script defer src="excel.js"></script>
+    <script defer src="features.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="live.js"></script>
+  </head>
+  <body>
+    <div id="intro">
+      <strong>PRIME DRAFT</strong>
+      <div><span>PRIME DARIYA</span><i>VS</i><span>PRIME MISHRA</span></div>
+      <button id="skip">Skip intro →</button>
+    </div>
+    <header>
+      <div>
+        <button
+          id="menu"
+          aria-label="Open navigation"
+          aria-expanded="false"
+          aria-controls="drawer"
+        >
+          ☰
+        </button>
+        <img src="192.png" width="32" alt="" /> PRIME DRAFT
+        <small id="date"></small>
+        <button id="install">↓ Install</button>
+      </div>
+    </header>
+    <div id="drawer" hidden></div>
+    <aside aria-label="Sections"></aside>
+    <div id="live"></div>
+    <main></main>
+    <dialog id="action"></dialog>
+    <dialog id="installer">
+      <img src="192.png" width="58" alt="" />
+      <h1>Install Prime Draft</h1>
+      <p>
+        Launch from your home screen and pick teams offline. Live rooms need a
+        connection.
+      </p>
+      <p id="installHelp"></p>
+      <div class="grid">
+        <button id="later">Close</button
+        ><button class="dark" id="native">Install app</button>
+      </div>
+    </dialog>
+  </body>
+</html>

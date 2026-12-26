@@ -1,0 +1,10 @@
+node_modules/
+.env*
+*.log
+.DS_Store
+*.xlsx
+!public/Players.xlsx
+__pycache__/
+*.zip
+players.json
+Prime-backup*.json
