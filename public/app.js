@@ -80,7 +80,7 @@ function attendance() {
   const previous = state.previous?.some((p) => regulars.includes(p));
   return `<div class="attendance">
   <div class="row"><h1>Who's playing?</h1><span class="count">${players.length + 2} in</span></div>
-  <p>Dariya and Mishra are already in.</p>
+  <p>Both captains are in. Choose players, then select one or two phones at the toss.</p>
   <form><input maxlength="30000" aria-label="Player names" placeholder="New player" required><button class="dark">+ Add player</button></form>
   <div class="quick">${button("Import list", "excel", "link")}${button("Paste names", "paste", "link")}${previous ? button("Last lineup", "last", "link") : ""}</div>
   <div class="row rosterBar">
@@ -113,8 +113,9 @@ function toss() {
   <label>Who calls?<select id="caller"><option>Prime Dariya</option><option ${state.caller ? "selected" : ""}>Prime Mishra</option></select></label>
   ${grid(["Heads", "Tails"].map((v, j) => button(v, "call-" + j, state.call === j ? "dark" : "")).join(""))}
   <label>Pick order<select><option>Classic · A B A B</option><option ${state.snake ? "selected" : ""}>Snake · A B B A</option></select></label>
+  <button class="wide remote" data-live="create" ${state.call == null ? "disabled" : ""}>Two phones · Toss & invite →</button>
   ${button("← Edit attendance", "back", "link")}` +
-    footer(size() + " a side", "flip", "Flip coin", state.call == null)
+    footer(size() + " a side", "flip", "Flip · 1 phone", state.call == null)
   );
 }
 function draft(locked = false) {
@@ -151,7 +152,7 @@ function draft(locked = false) {
   ${state.shared ? "<p>Shared player · " + esc(state.shared) + "</p>" : ""}
   ${n ? button("Pick history", "log", "link") : ""}
   ${done && !locked ? button("Trade players", "trade", "link") : ""}
-  ${locked ? (state.recorded ? button("Result saved · View", "tab-Rivalry", "dark") : button("Record result", "result", "dark")) : state.trades.length ? button("Undo swap", "revert", "link") : n ? button("↶ Undo last pick", "undo", "link") : ""}
+  ${locked ? (state.recorded ? button("Result saved · View", "tab-Rivalry", "dark") : button("Who won? Record scores", "result", "dark wide")) : state.trades.length ? button("Undo swap", "revert", "link") : n ? button("↶ Undo last pick", "undo", "link") : ""}
   ${locked ? "" : footer(done ? "All picked" : "Pick " + (n + 1) + " of " + (n + pool().length), done ? "next" : "reset", done ? "Lock teams" : "Restart")}`;
 }
 function render() {
@@ -161,7 +162,7 @@ function render() {
   } catch {
     $("#saveError").hidden = false;
   }
-  window.publishDraft?.();
+
   tabs();
   document.querySelector("aside .active")?.setAttribute("aria-current", "page");
   document.title =

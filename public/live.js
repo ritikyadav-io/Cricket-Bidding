@@ -1,188 +1,391 @@
-const watching = location.hash.startsWith("#watch=");
-const live = $("#live"),
-  peers = new Map();
-let socket,
-  code,
-  viewers = 0;
-function send(packet) {
-  if (socket?.readyState === 1) socket.send(JSON.stringify(packet));
+let watching = false,
+  match,
+  timer,
+  busy = false,
+  lastChat = "";
+const live = $("#live");
+
+const hash = new URLSearchParams(location.hash.slice(1));
+let roomId = hash.get("watch"),
+  ticket = hash.get("captain");
+const roomLink = () => location.origin + location.pathname + "#watch=" + roomId;
+let key = roomId ? localStorage.getItem("seat-" + roomId) : null;
+const act = (label, id, cls = "") =>
+  `<button class="${cls}" data-live="${id}">${label}</button>`;
+function scoreForm(names) {
+  return `<h1>Who won?</h1><p>Enter the final runs to calculate the winner and score difference.</p>
+ <div class="grid">${teams.map((t, i) => `<label>${t}<input id="runs${i}" type="number" min="0" max="9999" required inputmode="numeric" placeholder="Runs"></label>`).join("")}</div>
+ <label>Player of the match<select id="star"><option value="">Optional</option>${names.map((n) => "<option>" + esc(n) + "</option>").join("")}</select></label><p id="calculation" role="status"></p>`;
 }
-function publishDraft() {
-  if (watching || !code) return;
-  const turn =
-    state.first == null
-      ? "Awaiting toss"
-      : state.stage === 1
-        ? teams[state.first] + " won the toss"
-        : pool().length
-          ? teams[owner(state.picks.length)] + " picks next"
-          : "Selection complete";
-  const text = [
-    ["Attendance", "Toss", "Live draft", "Final squads"][state.stage],
-    turn,
-    summary(),
-    state.picks.length ? "Latest pick · " + state.picks.at(-1) : "",
-    pool().length ? "Available · " + pool().join(", ") : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-  send({ type: "board", text });
-  for (const pc of peers.values())
-    if (pc.pipe?.readyState === "open") pc.pipe.send(text);
-}
-function board(text) {
-  if (watching && typeof text === "string") $("#score").textContent = text;
-}
-function statusLine() {
-  const direct = [...peers.values()].filter(
-    (p) => p.pipe?.readyState === "open",
-  ).length;
-  if ($("#status"))
-    $("#status").textContent =
-      viewers + " watching · " + (direct ? "WebRTC" : "Server live");
-}
-function makePeer(id, host) {
-  if (!window.RTCPeerConnection) return;
-  const pc = new RTCPeerConnection();
-  peers.set(id, pc);
-  const signal = (value) => send({ type: "signal", to: id, value });
-  pc.onicecandidate = (e) => {
-    if (e.candidate) signal({ candidate: e.candidate });
-  };
-  function connect(channel) {
-    pc.pipe = channel;
-    channel.onopen = () => {
-      statusLine();
-      publishDraft();
-    };
-    channel.onclose = statusLine;
-    if (!host) channel.onmessage = (e) => board(e.data);
-  }
-  if (host) {
-    connect(pc.createDataChannel("score"));
-    pc.createOffer()
-      .then(async (offer) => {
-        await pc.setLocalDescription(offer);
-        signal({ description: offer });
-      })
-      .catch(() => pc.close());
-  } else pc.ondatachannel = (e) => connect(e.channel);
-  return pc;
-}
-async function signal(m) {
-  const pc = peers.get(m.from) || (watching && makePeer(m.from, false));
-  if (!pc) return;
-  try {
-    if (m.value.description) {
-      await pc.setRemoteDescription(m.value.description);
-      if (watching) {
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        send({ type: "signal", value: { description: answer } });
-      }
-    } else await pc.addIceCandidate(m.value.candidate);
-  } catch {
-    pc.close();
-  }
-}
-function idle(message = "") {
-  live.innerHTML =
-    '<div class="row"><b></b><button class="link">Start live room</button></div>';
-  live.querySelector("b").textContent = message || "Watch & chat";
-  live.querySelector("button").onclick = start;
-}
-function start() {
-  live.innerHTML =
-    '<div role="status" class="skeleton">Connecting to room…</div>';
-  socket = new WebSocket(
-    (location.protocol === "https:" ? "wss://" : "ws://") +
-      location.host +
-      "/room",
-  );
-  socket.onopen = () =>
-    send(
-      watching
-        ? { type: "join", code: location.hash.slice(7) }
-        : { type: "start" },
-    );
-  socket.onclose = (e) => {
-    code = null;
-    peers.forEach((p) => p.close());
-    peers.clear();
-    if (watching)
-      live.innerHTML =
-        'Room unavailable or closed. <a href="./">Back to Play</a>';
-    else idle(e.code === 1000 ? "Room closed" : "Connection lost");
-  };
-  socket.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    switch (m.type) {
-      case "ready":
-        code = m.code;
-        live.innerHTML =
-          '<div class="row"><b id="status"></b>' +
-          (watching ? "" : '<button id="invite" class="link">Invite</button>') +
-          '<button id="end" class="link">' +
-          (watching ? "Leave" : "End") +
-          '</button></div><details open><summary>Room chat</summary><div id="messages" role="log"></div><form id="talk"><input required maxlength="250" placeholder="Message the room" aria-label="Chat message"><button class="dark">Send</button></form></details>';
-        $("#end").onclick = () =>
-          watching ? location.replace("./") : socket.close(1000);
-        if (!watching)
-          $("#invite").onclick = async () => {
-            const url = location.href.split("#")[0] + "#watch=" + code;
-            try {
-              await navigator.clipboard.writeText(url);
-              $("#invite").textContent = "Copied";
-            } catch {
-              prompt("Copy spectator link", url);
-            }
-          };
-        $("#talk").onsubmit = (event) => {
-          event.stopPropagation();
-          event.preventDefault();
-          const input = $("#talk input");
-          if (input.value.trim())
-            send({ type: "chat", text: input.value.trim() });
-          input.value = "";
-        };
-        statusLine();
-        publishDraft();
-        break;
-      case "board":
-        board(m.text);
-        break;
-      case "chat": {
-        const line = document.createElement("p");
-        line.textContent = m.text;
-        const log = $("#messages");
-        log.append(line);
-        if (log.children.length > 80) log.firstChild.remove();
-        log.scrollTop = log.scrollHeight;
-        break;
-      }
-      case "count":
-        viewers = m.n;
-        statusLine();
-        break;
-      case "peer":
-        makePeer(m.id, true);
-        break;
-      case "signal":
-        signal(m);
-        break;
-      case "left":
-        peers.get(m.id)?.close();
-        peers.delete(m.id);
-        statusLine();
-    }
+function readScores() {
+  const [a, b] = [0, 1].map((i) => $("#runs" + i).valueAsNumber);
+  if (![a, b].every((n) => Number.isInteger(n) && n >= 0 && n <= 9999))
+    return null;
+  return {
+    a,
+    b,
+    star: $("#star").value,
+    winner: a === b ? "Tie" : teams[Number(b > a)],
   };
 }
-if (watching) {
-  $("aside").remove();
+const scoreLine = (r) =>
+  r.a +
+  " – " +
+  r.b +
+  " · " +
+  (r.a === r.b ? "Level scores" : Math.abs(r.a - r.b) + " run gap") +
+  (r.star ? " · MVP " + r.star : "");
+document.addEventListener("input", () => {
+  if (!modal.open || !$("#calculation")) return;
+  const r = readScores();
+  $("#calculation").textContent = r
+    ? r.winner + " · " + scoreLine(r)
+    : "Enter both totals from 0 to 9999.";
+});
+function notice(msg) {
+  const el = $("#notice");
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(notice.timer);
+  notice.timer = setTimeout(() => (el.hidden = true), 4000);
+}
+async function request(action, fields = {}) {
+  const res = await fetch("/api/room", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, id: roomId, key, ...fields }),
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!res.headers.get("content-type")?.includes("json"))
+    throw Error("Live server unavailable. Open the hosted app.");
+  const data = await res.json();
+  if (data.error) throw Error(data.error);
+  return data;
+}
+function showInvite(captain = false) {
+  const url = roomLink() + (captain ? "&captain=" + match.ticket : "");
+  modal.innerHTML =
+    "<h1>" +
+    (captain ? "Private captain link" : "Spectator link") +
+    "</h1><p>" +
+    (captain
+      ? "Send only to " +
+        teams[1 - match.host] +
+        ". First acceptance claims the seat."
+      : "Anyone with this link can watch the draft and chat.") +
+    '</p><input id="inviteURL" readonly aria-label="Invite link">' +
+    grid(act("Close", "cancel") + act("Copy link", "copy", "dark")) +
+    (navigator.share ? act("Share invite", "send", "link") : "");
+  $("#inviteURL").value = url;
+  modal.showModal();
+}
+function openRoom() {
+  watching = true;
+  $("aside").hidden = true;
+  $("#menu").hidden = true;
   main.innerHTML =
-    '<div class="banner">' +
-    jersey(0) +
-    jersey(1) +
-    '<div class="vs">VS</div></div><pre id="score"></pre>';
-  start();
-} else idle();
+    '<div id="board"></div><details id="discussion"><summary>Room chat</summary><div id="messages" role="log"></div><form id="talk"><input id="message" maxlength="250" aria-label="Chat message" placeholder="Share a thought" required><button class="dark">Send</button></form></details><div id="tools"></div>';
+  $("#talk").onsubmit = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const field = $("#message");
+    if (
+      await sync("chat", {
+        message: field.value,
+        name: sessionStorage.fan || "Guest",
+      })
+    )
+      field.value = "";
+  };
+  live.innerHTML =
+    '<div class="row"><b id="status">Connecting…</b>' +
+    act("Exit", "leave", "link") +
+    "</div>";
+  scrollTo(0, 0);
+}
+function drawRoom() {
+  const r = match;
+  const lists = captains.map((n, i) => [
+    n,
+    ...r.picks.filter((p) => p.role === i).map((p) => p.player),
+  ]);
+  const available = r.players.filter(
+    (n) => n !== r.shared && !r.picks.some((p) => p.player === n),
+  );
+  const done = !available.length;
+  const mine = r.role === r.turn && !r.waiting;
+  const title = r.result
+    ? r.result.winner === "Tie"
+      ? "Match tied"
+      : r.result.winner + " won"
+    : done
+      ? "Final squads"
+      : r.waiting
+        ? "Invite your rival"
+        : mine
+          ? "Your pick"
+          : teams[r.turn] + " picks";
+  const roster = grid(
+    lists
+      .map(
+        (list, i) =>
+          "<section><b>" +
+          teams[i] +
+          "</b><br>" +
+          list.map(esc).join("<br>") +
+          "</section>",
+      )
+      .join(""),
+  );
+  const latest = r.picks.at(-1);
+  const label = r.role < 0 ? "Spectator" : teams[r.role];
+  $("#status").textContent = "● Live · " + label;
+  $("#board").innerHTML =
+    `<div class="pitch"><small>${r.snake ? "Snake" : "Classic"} · ${r.picks.length}/${r.picks.length + available.length} picks</small><h1>${title}</h1>
+ <p>${r.result ? esc(scoreLine(r.result)) : latest ? esc(latest.player) + " joined " + teams[latest.role] : teams[r.caller] + " called " + (r.call ? "tails" : "heads") + " · " + (r.face ? "Tails" : "Heads") + " · " + teams[r.first] + " first"}</p>
+ <progress max="${r.picks.length + available.length}" value="${r.picks.length}"></progress></div>
+ ${r.ticket ? act("Invite " + teams[1 - r.host], "captain", "dark wide") : ""}
+ ${ticket && r.waiting && r.role < 0 ? act("Accept seat · " + teams[1 - r.host], "accept", "dark wide") : ""}
+ ${done && !r.result && r.role >= 0 ? act("Who won? Record scores", "finish", "dark wide") : ""}
+ ${roster}${r.shared ? "<p>Shared · " + esc(r.shared) + "</p>" : ""}`;
+  $("#tools").innerHTML =
+    act("Share spectator link", "watch", "link") +
+    (r.role < 0 ? act("Chat name", "name", "link") : "") +
+    (available.length
+      ? "<h3>Available · " +
+        available.length +
+        "</h3>" +
+        grid(
+          available
+            .map((n) =>
+              mine
+                ? act(esc(n), "pick" + r.players.indexOf(n))
+                : '<span class="bench">' + esc(n) + "</span>",
+            )
+            .join(""),
+        )
+      : "") +
+    (r.role === r.host ? act("End room", "end", "link") : "");
+  if (r.result && r.role >= 0 && !state.history.some((m) => m.room === r.id)) {
+    state.history.unshift({
+      room: r.id,
+      winner: r.result.winner,
+      date: new Date(r.result.time).toLocaleDateString("en-GB"),
+      note: scoreLine(r.result),
+      summary:
+        lists.map((list, i) => teams[i] + "\n" + list.join(", ")).join("\n\n") +
+        (r.shared ? "\nShared · " + r.shared : ""),
+    });
+    localStorage.prime = JSON.stringify(state);
+  }
+}
+async function sync(action = "read", fields = {}) {
+  if (busy && action === "read") return;
+  if (action !== "read" && busy) return false;
+  if (action !== "read") busy = true;
+  try {
+    const r = await request(action, fields);
+    if (r.key) {
+      key = r.key;
+      localStorage.setItem("lastRoom", r.id);
+      roomId = r.id;
+      localStorage.setItem("seat-" + roomId, key);
+      history.replaceState(null, "", roomLink());
+      ticket = null;
+    }
+    if (match && r.version < match.version) return;
+    if (!match) openRoom();
+    if (r.closed) {
+      forgetRoom();
+      location.replace("./");
+      return;
+    }
+    const changed =
+      !match ||
+      match.picks.length !== r.picks.length ||
+      match.waiting !== r.waiting ||
+      !!match.result !== !!r.result ||
+      match.role !== r.role;
+    match = r;
+    if (changed) drawRoom();
+    $("#status").textContent =
+      "● Live · " + (r.role < 0 ? "Spectator" : teams[r.role]);
+    const log = $("#messages");
+    if (lastChat !== JSON.stringify(r.chat)) {
+      lastChat = JSON.stringify(r.chat);
+      log.innerHTML =
+        r.chat
+          .map(
+            (m) => "<p><b>" + esc(m.author) + "</b> " + esc(m.message) + "</p>",
+          )
+          .join("") || "<p>Start the conversation.</p>";
+      $("#discussion summary").textContent = "Room chat · " + r.chat.length;
+      log.scrollTop = log.scrollHeight;
+    }
+    if (!timer)
+      timer = setInterval(() => {
+        if (!document.hidden) sync();
+      }, 1600);
+    return true;
+  } catch (error) {
+    if (
+      action === "read" &&
+      /closed|expired|Invalid room/.test(error.message)
+    ) {
+      forgetRoom();
+      clearInterval(timer);
+      live.innerHTML = "";
+      main.innerHTML = '<h1>Room closed</h1><a href="./">Return to Play</a>';
+      return;
+    }
+    if (action === "read" && match) $("#status").textContent = "Reconnecting…";
+    else notice(error.message);
+    if (action === "read" && !match)
+      main.innerHTML = '<h1>Unable to join</h1><a href="./">Return to Play</a>';
+    return false;
+  } finally {
+    if (action !== "read") busy = false;
+  }
+}
+document.addEventListener("click", async (e) => {
+  const id = e.target.closest("[data-live]")?.dataset.live;
+  if (!id) return;
+  if (id === "resume") {
+    location.href =
+      location.origin + location.pathname + "#watch=" + localStorage.lastRoom;
+    location.reload();
+    return;
+  }
+  if (id === "merge") {
+    const seen = new Set(state.regulars.map(normalize));
+    for (const n of starterNames)
+      if (!seen.has(normalize(n)) && state.regulars.length < 500) {
+        state.regulars.push(n);
+        seen.add(normalize(n));
+      }
+    modal.close();
+    render();
+    notice("Regulars saved on this phone");
+    return;
+  }
+  if (id === "create") {
+    modal.innerHTML =
+      "<h1>Two phones</h1><p>Choose your team. After the toss, send the private link to the other captain.</p>" +
+      teams
+        .map((t, i) => act("Play as " + t, "seat" + i, "dark wide"))
+        .join("") +
+      act("Cancel", "cancel", "link");
+    modal.showModal();
+    return;
+  }
+  if (id.startsWith("seat")) {
+    modal.close();
+    if (
+      await sync("create", {
+        host: Number(id.at(-1)),
+        players: state.players,
+        shared: state.shared,
+        caller: state.caller || 0,
+        call: state.call,
+        snake: state.snake,
+      })
+    )
+      showInvite(true);
+  } else if (id === "accept") await sync("join", { ticket });
+  else if (id === "cancel") modal.close();
+  else if (id === "captain" || id === "watch") showInvite(id === "captain");
+  else if (id === "copy") {
+    try {
+      await navigator.clipboard.writeText($("#inviteURL").value);
+      modal.close();
+      notice("Link copied");
+    } catch {
+      $("#inviteURL").select();
+    }
+  } else if (id === "send")
+    navigator.share({ url: $("#inviteURL").value }).catch(() => {});
+  else if (id === "leave") location.replace("./");
+  else if (id === "end") {
+    modal.innerHTML =
+      "<h1>Close the room?</h1><p>Both captains and all spectators will disconnect.</p>" +
+      grid(act("Cancel", "cancel") + act("End room", "terminate", "dark"));
+    modal.showModal();
+  } else if (id === "terminate") await sync("end");
+  else if (id === "name") {
+    modal.innerHTML =
+      '<label>Chat name<input maxlength="22" id="fan"></label>' +
+      act("Save", "fan", "dark");
+    modal.showModal();
+  } else if (id === "fan") {
+    sessionStorage.fan = $("#fan").value.trim();
+    modal.close();
+  } else if (id.startsWith("pick")) {
+    const player = match.players[Number(id.slice(4))];
+    const index = match.picks.length;
+    modal.innerHTML =
+      "<h1>Pick " +
+      esc(player) +
+      "?</h1>" +
+      grid(act("Cancel", "cancel") + act("Confirm", "choose", "dark"));
+    modal.showModal();
+    modal.querySelector("[data-live=choose]").onclick = async () => {
+      modal.close();
+      await sync("pick", { player, index });
+    };
+  } else if (id === "finish") {
+    modal.innerHTML =
+      scoreForm([...captains, ...match.players]) +
+      grid(act("Cancel", "cancel") + act("Save result", "score", "dark"));
+    modal.showModal();
+  } else if (id === "score") {
+    const scores = readScores();
+    if (!scores) {
+      $("#calculation").textContent = "Enter both scores.";
+      return;
+    }
+    if (await sync("finish", scores)) modal.close();
+  }
+});
+if (roomId) {
+  watching = true;
+  main.innerHTML = '<div class="skeleton">Joining room…</div>';
+  $("aside").hidden = true;
+  sync();
+}
+
+function forgetRoom() {
+  if (localStorage.lastRoom === roomId) localStorage.removeItem("lastRoom");
+  localStorage.removeItem("seat-" + roomId);
+}
+let starterNames = [];
+if (
+  !roomId &&
+  localStorage.lastRoom &&
+  localStorage.getItem("seat-" + localStorage.lastRoom)
+) {
+  live.innerHTML = act("↗ Resume captain room", "resume", "link");
+}
+if (!roomId && hash.has("regulars")) {
+  history.replaceState(null, "", location.pathname);
+  const incoming = hash
+    .get("regulars")
+    .split("\n")
+    .map((s) => s.trim());
+  if (
+    incoming.length <= 500 &&
+    incoming.every(
+      (n) =>
+        n &&
+        n.length <= 48 &&
+        ![...teams, ...captains].map(normalize).includes(normalize(n)),
+    )
+  ) {
+    starterNames = incoming;
+    modal.innerHTML =
+      '<h1>Add regulars?</h1><p>Save these players on this phone. Existing attendance stays the same.</p><div class="review">' +
+      incoming.map((n) => "<p>" + esc(n) + "</p>").join("") +
+      "</div>" +
+      grid(act("Cancel", "cancel") + act("Save players", "merge", "dark"));
+    modal.showModal();
+  }
+}

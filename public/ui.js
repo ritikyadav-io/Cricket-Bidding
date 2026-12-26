@@ -3,6 +3,7 @@ const dismiss = () => intro.remove();
 document.getElementById("skip").onclick = dismiss;
 if (
   location.hash.startsWith("#watch=") ||
+  location.hash.startsWith("#regulars=") ||
   matchMedia("(prefers-reduced-motion: reduce)").matches
 )
   dismiss();

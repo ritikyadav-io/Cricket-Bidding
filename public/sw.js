@@ -1,4 +1,4 @@
-const key = "prime-v11";
+const key = "prime-v13";
 self.oninstall = (e) =>
   e.waitUntil(
     caches
@@ -9,6 +9,7 @@ self.oninstall = (e) =>
           "index.html",
           "404.html",
           "style.css",
+          "match.css",
           "live.js",
           "ui.js",
           "features.js",
@@ -24,6 +25,7 @@ self.oninstall = (e) =>
       ),
   );
 self.onfetch = (e) =>
+  e.request.method === "GET" &&
   e.respondWith(
     caches
       .open(key)

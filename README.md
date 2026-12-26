@@ -1,6 +1,6 @@
 # Cricket-Bidding
 
-Prime Draft is a mobile cricket team draft for Prime Dariya and Prime Mishra. Captains share a device. Spectators follow the draft and chat from an invite link.
+Prime Draft is a mobile cricket team draft for Prime Dariya and Prime Mishra. Captains use one phone offline or two phones in a live room. Spectators follow the draft and chat from an invite link.
 
 ## Run locally
 
@@ -11,18 +11,21 @@ npm ci
 npm start
 ```
 
-Open http://localhost:3000. Set PORT to change the port. To invite friends, open the app using a host they can reach before copying the invite. Install and offline support require HTTPS or localhost. Use a Node host with WebSocket upgrades on /room. GitHub Pages alone cannot run the room server.
+Open http://localhost:3000. Set PORT to change the port. To invite friends, open the app using a host they can reach before copying the invite. Install and offline support require HTTPS or localhost. The live client sends JSON requests to /api/room and refreshes every 1.6 seconds. GitHub Pages alone cannot run the room server.
 
 ## Match day
 
 1. Add names, paste a list, or import an .xlsx list with a Name column under Play. The captains are already included. A suffix such as +4 adds four numbered guests.
 2. Choose a shared player for odd attendance. Select a caller, heads or tails, and classic or snake draft order.
-3. Start a room and share the invite only with trusted friends. A WebRTC data channel can mirror the scoreboard directly. The server also carries the board and text chat. Closing or refreshing the host ends the room.
-4. Confirm picks, agree on trades, lock squads, then export a poster or record a result.
+3. For two phones choose Toss & invite, select your own side and privately send the one-use link to the other captain. The first browser to accept claims that seat. Anyone with the spectator link can watch and chat. A room creator chooses their side, so identities are not verified.
+4. Confirm picks in turn. Live squads lock automatically. The single-device flow also supports undo, trades and a poster.
+5. Enter the final runs and optional player of the match. The higher total wins and equal totals tie. Score difference does not represent a wicket margin. Each connected captain saves the result locally upon seeing it.
 
 ## Storage and privacy
 
-Local browser storage holds attendance and history. Backups and roster downloads may contain personal data. Keep these out of Git. Anyone with an invite can see the live names and chat. Rooms are in memory. No accounts, permanent rooms, or paid bidding.
+Local browser storage holds regulars, attendance, history and captain keys. Keep roster shortcuts and backups private. Resume on the same browser. A cleared browser loses the seat. Only share the spectator URL with people who should see the selected names and messages. No account is required. Live chat uses the room server, not peer-to-peer video or audio.
+
+Local Node rooms use memory. The hosted worker uses D1. Room access expires after 24 hours or when the host ends the room. Expired rows are purged when another room is created.
 
 ## Development
 
@@ -43,6 +46,6 @@ python tests/mobile.py
 python tests/limits.py
 ```
 
-The smoke test uses two fresh browser sessions. The mobile suite checks five viewport sizes and supports an optional SHOTS output directory for screenshots. Sharing is simulated to verify the outgoing text. Native installation, the OS share sheet and device-specific WebRTC connectivity still require device testing.
+Run node tests/rooms.mjs to test both storage adapters. The smoke test uses three fresh browser sessions. The mobile suite checks five viewport sizes and supports an optional SHOTS output directory for screenshots. Sharing is simulated to verify the outgoing text. Native installation, the OS share sheet and device-specific connectivity still require device testing.
 
-The roster allows 500 saved players, 48 UTF-16 code units per name and up to 99 guests per +N entry. Files are limited to 5 MB. The live server permits 31 spectators per room and 250 characters per message.
+The roster allows 500 saved players, 48 UTF-16 code units per name and up to 99 guests per +N entry. Files are limited to 5 MB. The live server permits 250 characters per message.

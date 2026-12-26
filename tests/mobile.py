@@ -68,7 +68,7 @@ with sync_playwright() as w, TemporaryDirectory() as temp:
     assert download('poster').read_bytes().startswith(b'\x89PNG')
     p.evaluate('Object.defineProperty(navigator,"share",{value:async d=>window.shared=d.text})')
     c('share');assert 'Prime Mishra' in p.evaluate('window.shared')
-    c('result');p.fill('textarea','10 runs');c('record')
+    c('result');p.fill('#runs0','100');p.fill('#runs1','90');c('record')
     inspect('rivalry');c('view-0');c('close')
     c('tab-Data');inspect('data')
     backup=download('backup')

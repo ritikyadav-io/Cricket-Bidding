@@ -66,7 +66,15 @@ function rivalry() {
   const h = state.history;
   const wins = (t) => h.filter((m) => m.winner === t).length;
   return (
-    "<h1>Rivalry</h1>" +
+    '<div class="pitch"><small>Head to head</small><h1>' +
+    (wins(teams[0]) === wins(teams[1])
+      ? "Series level"
+      : teams[Number(wins(teams[1]) > wins(teams[0]))] + " lead") +
+    "</h1><p>" +
+    h.length +
+    " played · " +
+    h.filter((m) => m.winner === "Tie").length +
+    " tied</p></div>" +
     grid(
       teams
         .map(
@@ -76,15 +84,13 @@ function rivalry() {
             "<h1>" +
             wins(t) +
             (wins(t) === 1 ? " win" : " wins") +
-            "</h1></section>",
+            "</h1><em>" +
+            (h.length ? Math.round((wins(t) * 100) / h.length) : 0) +
+            "% win rate</em></section>",
         )
         .join(""),
     ) +
-    "<p>" +
-    h.length +
-    (h.length === 1 ? " match · " : " matches · ") +
-    h.filter((m) => m.winner === "Tie").length +
-    " tied</p>" +
+    "<h3>Match history</h3>" +
     (h
       .map(
         (m, i) =>
@@ -415,25 +421,31 @@ function actions(cmd, i) {
       state.trades.pop();
       break;
     case "result":
-      return show(
-        "Match result",
-        '<label>Winner<select id="winner">' +
-          options([...teams, "Tie"]) +
-          '</select></label><label>Score or match notes<textarea maxlength="300"></textarea></label>',
-        "record",
-        "Save result",
-      );
-    case "record":
+      modal.innerHTML =
+        scoreForm([...captains, ...state.players]) +
+        grid(
+          button("Close", "close") + button("Save result", "record", "dark"),
+        );
+      modal.showModal();
+      return;
+    case "record": {
       if (state.recorded) return;
+      const result = readScores();
+      if (!result) {
+        modal.showModal();
+        $("#calculation").textContent = "Enter both scores from 0 to 9999.";
+        return;
+      }
       state.history.unshift({
-        date: new Date().toLocaleDateString("en-GB"),
-        winner: [...teams, "Tie"][+$("#winner").value],
-        note: $("textarea").value,
+        winner: result.winner,
+        note: scoreLine(result),
         summary: summary(),
+        date: new Date().toLocaleDateString("en-GB"),
       });
       state.recorded = true;
       page = "Rivalry";
       break;
+    }
     case "view":
       return show(
         "Match details",

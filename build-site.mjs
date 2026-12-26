@@ -1,0 +1,31 @@
+import { readFileSync, writeFileSync, readdirSync, mkdirSync } from "node:fs";
+const types = {
+  js: "text/javascript",
+  webmanifest: "application/manifest+json",
+  html: "text/html",
+  css: "text/css",
+  png: "image/png",
+  woff2: "font/woff2",
+  ttf: "font/ttf",
+};
+const files = {};
+for (const f of readdirSync("public")) {
+  const type = types[f.split(".").pop()];
+  if (!type) continue;
+  const bytes = readFileSync("public/" + f);
+  if (
+    f === "regulars.js" &&
+    !/^window.initialRegulars = \[\];\s*$/.test(bytes.toString())
+  )
+    throw Error("Refusing to publish private roster");
+  files["/" + f] = [type, bytes.toString("base64")];
+}
+mkdirSync("dist/server", { recursive: true });
+writeFileSync(
+  "dist/server/index.js",
+  readFileSync("rooms.mjs", "utf8") +
+    "\nconst files=" +
+    JSON.stringify(files) +
+    ";\n" +
+    readFileSync("worker.mjs", "utf8"),
+);
