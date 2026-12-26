@@ -152,7 +152,7 @@ function draft(locked = false) {
   ${state.shared ? "<p>Shared player · " + esc(state.shared) + "</p>" : ""}
   ${n ? button("Pick history", "log", "link") : ""}
   ${done && !locked ? button("Trade players", "trade", "link") : ""}
-  ${locked ? (state.recorded ? button("Result saved · View", "tab-Rivalry", "dark") : button("Who won? Record scores", "result", "dark wide")) : state.trades.length ? button("Undo swap", "revert", "link") : n ? button("↶ Undo last pick", "undo", "link") : ""}
+  ${locked ? (state.recorded ? button("Result saved · View", "tab-Rivalry", "dark") : state.phase === "finished" ? button("Record scores", "result", "dark wide") : state.phase === "playing" ? button("End match", "over", "dark wide") : button("Start match", "begin", "dark wide")) : state.trades.length ? button("Undo swap", "revert", "link") : n ? button("↶ Undo last pick", "undo", "link") : ""}
   ${locked ? "" : footer(done ? "All picked" : "Pick " + (n + 1) + " of " + (n + pool().length), done ? "next" : "reset", done ? "Lock teams" : "Restart")}`;
 }
 function render() {
@@ -173,6 +173,7 @@ function render() {
     main.innerHTML = {
       Roster: roster,
       Rivalry: rivalry,
+      Admin: adminPanel,
       Kit: supplies,
       Data: dataPage,
     }[page]();
@@ -349,6 +350,19 @@ document.onclick = async (e) => {
       break;
     case "undo":
       state.picks.pop();
+      break;
+    case "begin":
+      state.phase = "playing";
+      break;
+    case "over":
+      return show(
+        "End match?",
+        "You can enter the scores after the match ends.",
+        "ended",
+        "End match",
+      );
+    case "ended":
+      state.phase = "finished";
       break;
     case "reset":
       return show(

@@ -44,8 +44,16 @@ function make(m) {
 export const turn = (r) =>
   r.first ^
   (r.snake ? Math.floor((r.picks.length + 1) / 2) % 2 : r.picks.length % 2);
-export function update(r, m) {
+export function update(r, m, actor) {
   let role = m.key ? r.keys.indexOf(m.key) : -1;
+  if (actor) {
+    role = actor.role;
+    if (m.action === "join") {
+      requireThat(role === 1 - r.host, "Sign in as the invited captain.");
+      m.ticket = r.invite;
+    }
+    if (role === 1 - r.host && r.invite && m.action !== "join") role = -1;
+  }
   const complete = r.picks.length === r.players.length - Number(!!r.shared);
   switch (m.action) {
     case "join":
@@ -84,12 +92,42 @@ export function update(r, m) {
           author:
             role < 0
               ? "Fan · " + (text(m.name, 22) ? m.name : "Guest")
-              : teams[role],
+              : role === 2
+                ? "Main admin"
+                : teams[role],
           message: m.message.trim(),
         },
       ];
       break;
+    case "startMatch":
+      requireThat(
+        role >= 0 && complete && !r.phase && !r.result,
+        "Lock both squads before starting.",
+      );
+      r.phase = "playing";
+      break;
+    case "finishMatch":
+      requireThat(
+        role >= 0 && complete && r.phase === "playing",
+        "Start the match first.",
+      );
+      r.phase = "finished";
+      break;
+    case "correct":
     case "finish":
+      if (m.action === "correct") {
+        requireThat(
+          role === 2 && !!r.result,
+          "Only the main admin can correct results.",
+        );
+        r.priorResult = r.result;
+        r.result = null;
+      }
+      if (actor)
+        requireThat(
+          r.phase === "finished",
+          "Mark the match finished before scoring.",
+        );
       requireThat(
         role >= 0 && complete && !r.result,
         "Only captains can record a completed match.",
@@ -111,7 +149,10 @@ export function update(r, m) {
       };
       break;
     case "end":
-      requireThat(role === r.host, "Only the host can end the room.");
+      requireThat(
+        role === 2 || role === r.host,
+        "Only the host can end the room.",
+      );
       r.closed = true;
       break;
     case "read":
@@ -122,14 +163,30 @@ export function update(r, m) {
   return role;
 }
 const memory = new Map();
-export async function room(m, db) {
+export async function room(m, db, actor) {
+  if (actor) {
+    if (m.action === "create")
+      requireThat(
+        actor.role === 2 || (actor.role === m.host && actor.role >= 0),
+        "Sign in with your captain account.",
+      );
+    if (!["read", "chat"].includes(m.action))
+      requireThat(actor.role >= 0, "Admin sign-in required.");
+    if (m.action === "pick")
+      requireThat(actor.role === 0 || actor.role === 1, "Captains only.");
+  }
   const create = m.action === "create",
     id = create ? uuid() : m.id;
   requireThat(text(id, 40), "Invalid room.");
   const now = Date.now();
   if (create) {
     if (db)
-      await db.prepare("DELETE FROM rooms WHERE expires < ?").bind(now).run();
+      await db
+        .prepare(
+          "DELETE FROM rooms WHERE expires < ? AND json_extract(body,'$.result') IS NULL",
+        )
+        .bind(now)
+        .run();
     else for (const [key, v] of memory) if (v.expires < now) memory.delete(key);
   }
   for (let retry = 0; retry < 4; retry++) {
@@ -139,12 +196,21 @@ export async function room(m, db) {
         ? await db.prepare("SELECT * FROM rooms WHERE id=?").bind(id).first()
         : memory.get(id);
     requireThat(
-      create || (row && row.expires > now),
+      create ||
+        (row &&
+          (row.expires > now || (actor?.role === 2 && m.action === "correct"))),
       "Room closed or expired.",
     );
     const r = create ? make(m) : JSON.parse(row.body);
-    requireThat(!r.closed, "Room closed.");
-    const role = create ? r.host : update(r, m);
+    if (create && actor) {
+      r.official = true;
+      r.created = now;
+    }
+    requireThat(
+      !r.closed || (actor?.role === 2 && m.action === "correct"),
+      "Room closed.",
+    );
+    const role = create ? (actor?.role ?? r.host) : update(r, m, actor);
     const version = (row?.version || 0) + Number(m.action !== "read");
     if (m.action !== "read") {
       const body = JSON.stringify(r),
@@ -164,7 +230,7 @@ export async function room(m, db) {
         if (!(await q.run()).meta.changes) continue;
       } else memory.set(id, { body, version, expires });
     }
-    const { keys, invite, last, ...data } = r;
+    const { keys, invite, last, priorResult, ...data } = r;
     return {
       ...data,
       id,
@@ -172,8 +238,16 @@ export async function room(m, db) {
       version,
       waiting: !!invite,
       turn: turn(r),
-      ticket: role === r.host ? invite : undefined,
-      key: create || m.action === "join" ? keys[role] : undefined,
+      canJoin: !!actor && !!invite && actor.role === 1 - r.host,
+      ticket:
+        role === r.host || role === 2
+          ? actor
+            ? invite
+              ? "captain"
+              : null
+            : invite
+          : undefined,
+      key: !actor && (create || m.action === "join") ? keys[role] : undefined,
     };
   }
   throw Error("Room busy. Try again.");

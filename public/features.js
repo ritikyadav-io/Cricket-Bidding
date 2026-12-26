@@ -429,6 +429,7 @@ function actions(cmd, i) {
       state.trades.pop();
       break;
     case "result":
+      if (state.phase !== "finished") return;
       modal.innerHTML =
         scoreForm([...captains, ...state.players]) +
         grid(
@@ -437,7 +438,7 @@ function actions(cmd, i) {
       modal.showModal();
       return;
     case "record": {
-      if (state.recorded) return;
+      if (state.recorded || state.phase !== "finished") return;
       const result = readScores();
       if (!result) {
         modal.showModal();

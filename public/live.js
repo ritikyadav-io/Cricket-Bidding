@@ -71,7 +71,7 @@ function showInvite(captain = false) {
     (captain
       ? "Send only to " +
         teams[1 - match.host] +
-        ". First acceptance claims the seat."
+        ". The other captain must sign in with the approved account."
       : "Anyone with this link can watch the draft and chat.") +
     '</p><input id="inviteURL" readonly aria-label="Invite link">' +
     grid(act("Close", "cancel") + act("Copy link", "copy", "dark")) +
@@ -80,6 +80,7 @@ function showInvite(captain = false) {
   modal.showModal();
 }
 function openRoom() {
+  $("#panelLink").hidden = true;
   watching = true;
   $("aside").hidden = true;
   $("#menu").hidden = true;
@@ -119,7 +120,11 @@ function drawRoom() {
       ? "Match tied"
       : r.result.winner + " won"
     : done
-      ? "Final squads"
+      ? r.phase === "playing"
+        ? "Match in progress"
+        : r.phase === "finished"
+          ? "Match finished"
+          : "Final squads"
       : r.waiting
         ? "Invite your rival"
         : mine
@@ -138,15 +143,17 @@ function drawRoom() {
       .join(""),
   );
   const latest = r.picks.at(-1);
-  const label = r.role < 0 ? "Spectator" : teams[r.role];
+  const label =
+    r.role < 0 ? "Spectator" : r.role === 2 ? "Main admin" : teams[r.role];
   $("#status").textContent = "● Live · " + label;
   $("#board").innerHTML =
     `<div class="pitch"><small>${r.snake ? "Snake" : "Classic"} · ${r.picks.length}/${r.picks.length + available.length} picks</small><h1>${title}</h1>
  <p>${r.result ? esc(scoreLine(r.result)) : latest ? esc(latest.player) + " joined " + teams[latest.role] : teams[r.caller] + " called " + (r.call ? "tails" : "heads") + " · " + (r.face ? "Tails" : "Heads") + " · " + teams[r.first] + " first"}</p>
  <progress max="${r.picks.length + available.length}" value="${r.picks.length}"></progress></div>
  ${r.ticket ? act("Invite " + teams[1 - r.host], "captain", "dark wide") : ""}
- ${ticket && r.waiting && r.role < 0 ? act("Accept seat · " + teams[1 - r.host], "accept", "dark wide") : ""}
- ${done && !r.result && r.role >= 0 ? act("Who won? Record scores", "finish", "dark wide") : ""}
+ ${(r.canJoin || (!r.official && ticket)) && r.waiting && r.role < 0 ? act("Accept seat · " + teams[1 - r.host], "accept", "dark wide") : ""}
+ ${r.official && r.role < 0 && !r.canJoin ? '<a class="access" target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fpanel%3D1">Captain sign-in</a>' : ""}
+ ${done && !r.result && r.role >= 0 ? (r.phase === "finished" ? act("Record scores", "finish", "dark wide") : r.phase === "playing" ? act("End match", "over", "dark wide") : act("Start match", "begin", "dark wide")) : ""}
  ${roster}${r.shared ? "<p>Shared · " + esc(r.shared) + "</p>" : ""}`;
   $("#tools").innerHTML =
     act("Share spectator link", "watch", "link") +
@@ -165,7 +172,7 @@ function drawRoom() {
             .join(""),
         )
       : "") +
-    (r.role === r.host ? act("End room", "end", "link") : "");
+    (r.role === 2 || r.role === r.host ? act("End room", "end", "link") : "");
   if (r.result && r.role >= 0 && !state.history.some((m) => m.room === r.id)) {
     state.history.unshift({
       room: r.id,
@@ -185,6 +192,11 @@ async function sync(action = "read", fields = {}) {
   if (action !== "read") busy = true;
   try {
     const r = await request(action, fields);
+    if (r.official && ["create", "join"].includes(action)) {
+      roomId = r.id;
+      history.replaceState(null, "", roomLink());
+      ticket = null;
+    }
     if (r.key) {
       key = r.key;
       localStorage.setItem("lastRoom", r.id);
@@ -204,12 +216,14 @@ async function sync(action = "read", fields = {}) {
       !match ||
       match.picks.length !== r.picks.length ||
       match.waiting !== r.waiting ||
-      !!match.result !== !!r.result ||
+      match.phase !== r.phase ||
+      match.result?.time !== r.result?.time ||
       match.role !== r.role;
     match = r;
     if (changed) drawRoom();
     $("#status").textContent =
-      "● Live · " + (r.role < 0 ? "Spectator" : teams[r.role]);
+      "● Live · " +
+      (r.role < 0 ? "Spectator" : r.role === 2 ? "Main admin" : teams[r.role]);
     const log = $("#messages");
     if (lastChat !== JSON.stringify(r.chat)) {
       lastChat = JSON.stringify(r.chat);
@@ -268,7 +282,43 @@ document.addEventListener("click", async (e) => {
     notice("Regulars saved on this phone");
     return;
   }
+  if (id === "begin") return sync("startMatch");
+  if (id === "over") {
+    modal.innerHTML =
+      "<h1>End match?</h1><p>Both teams will see that the match has finished.</p>" +
+      grid(act("Cancel", "cancel") + act("End match", "ended", "dark"));
+    modal.showModal();
+    return;
+  }
+  if (id === "ended") {
+    modal.close();
+    return sync("finishMatch");
+  }
   if (id === "create") {
+    if (!["localhost", "127.0.0.1"].includes(location.hostname)) {
+      try {
+        const info = await request("panel");
+        if (info.role < 0) {
+          modal.innerHTML =
+            adminLogin(info.authenticated) + act("Close", "cancel", "link");
+          modal.showModal();
+          return;
+        }
+        if (info.role !== 2) {
+          modal.innerHTML =
+            "<h1>" +
+            teams[info.role] +
+            "</h1><p>Start the official draft and invite the other captain.</p>" +
+            act("Toss & invite", "seat" + info.role, "dark wide") +
+            act("Cancel", "cancel", "link");
+          modal.showModal();
+          return;
+        }
+      } catch (err) {
+        notice(err.message);
+        return;
+      }
+    }
     modal.innerHTML =
       "<h1>Two phones</h1><p>Choose your team. After the toss, send the private link to the other captain.</p>" +
       teams

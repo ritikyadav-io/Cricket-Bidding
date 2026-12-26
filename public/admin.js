@@ -1,0 +1,161 @@
+const loginPath = "/signin-with-chatgpt?return_to=%2F%3Fpanel%3D1";
+const signOut = "/signout-with-chatgpt?return_to=%2F";
+let panelData;
+function adminButton(label, command, style = "link") {
+  return `<button class="${style}" data-admin="${command}">${label}</button>`;
+}
+function adminLogin(authenticated) {
+  return (
+    '<div class="pitch"><small>Prime Draft</small><h1>Team access</h1><p>' +
+    (authenticated
+      ? "This account has no team permissions. Switch to an approved account."
+      : "Use your approved ChatGPT account to open your team or main admin panel.") +
+    '</p></div><a class="access" target="_top" href="' +
+    (authenticated ? signOut : loginPath) +
+    '">' +
+    (authenticated ? "Sign out" : "Sign in with ChatGPT") +
+    "</a>"
+  );
+}
+function adminPanel() {
+  const { role, authenticated, defaults, extra, matches } = panelData;
+  if (role < 0) return adminLogin(authenticated);
+  const owner = role === 2;
+  const label = owner ? "Ritik · Main admin" : teams[role];
+  const results = matches.filter((m) => m.result);
+  const wins = (t) => results.filter((m) => m.result.winner === t).length;
+  const tied = results.filter((m) => m.result.winner === "Tie").length;
+  const liveRooms = matches.filter((m) => !m.closed && !m.expired && !m.result);
+  const team = teams[role];
+  const metrics = owner
+    ? [
+        ["Dariya", wins(teams[0])],
+        ["Tied", tied],
+        ["Mishra", wins(teams[1])],
+      ]
+    : [
+        ["Won", wins(team)],
+        ["Lost", wins(teams[1 - role])],
+        [
+          "Win rate",
+          results.length
+            ? Math.round((100 * wins(team)) / results.length) + "%"
+            : "—",
+        ],
+      ];
+  const memberList = [...defaults, ...extra];
+  return `<div class="pitch panel${role}"><small>${owner ? "League controls" : "Captain dashboard"}</small>
+ <h1>${label}</h1><p>${owner ? "Manage both squads and correct official scores." : "Only you can pick for " + team + "."}</p>
+ <div class="metrics">${metrics.map(([k, v]) => "<div><b>" + v + "</b>" + k + "</div>").join("")}</div></div>
+ <div class="row"><b>Live rooms · ${liveRooms.length}</b>${adminButton("Refresh", "refresh")}</div>
+ ${
+   liveRooms
+     .map(
+       (
+         m,
+       ) => `<div class="matchCard"><b>${m.waiting ? "Waiting for " + teams[1 - m.host] : m.phase === "playing" ? "Match in progress" : m.phase === "finished" ? "Ready for scores" : "Draft & squads"}</b>
+ <p>${new Date(m.created).toLocaleDateString()} · ${m.count} players · ${teams[m.host]}</p>
+ ${m.selected.length ? "<p>" + (owner ? "Picked" : "Your picks") + " · " + m.selected.map(esc).join(", ") + "</p>" : ""}
+ <a class="access" href="/#watch=${m.id}" data-admin="open:${m.id}">Open room →</a>
+ ${owner ? adminButton("Close room", "end:" + m.id) : ""}</div>`,
+     )
+     .join("") || "<p>No active rooms. Select attendance to create one.</p>"
+ }
+ ${adminButton(state.stage ? "Return to match setup" : "Choose players & create room", "setup", "dark wide")}
+ <h3>Shared players · ${memberList.length}</h3>
+ <div class="row"><input id="memberName" maxlength="48" aria-label="Shared player name" placeholder="Player name">${adminButton("Add", "add", "dark")}</div>
+ <details><summary>View shared roster</summary>${memberList.map((name, i) => '<div class="row member">' + esc(name) + (owner && i >= defaults.length ? adminButton("Remove", "remove:" + i) : "") + "</div>").join("")}</details>
+ <h3>Official results · ${results.length}</h3><p>Based on the latest 100 rooms. One-phone games stay on that device.</p>
+ ${results.map((m) => "<article><b>" + esc(m.result.winner) + "<em>" + new Date(m.result.time).toLocaleDateString() + " · " + esc(scoreLine(m.result)) + "</em></b>" + (owner ? adminButton("Edit", "correct:" + m.id) : "") + "</article>").join("")}
+ <a class="access" target="_top" href="${signOut}">Sign out</a>`;
+}
+async function loadPanel(data) {
+  page = "Admin";
+  main.innerHTML = '<div class="skeleton">Checking team access…</div>';
+  try {
+    panelData = data || (await request("panel"));
+    if (page === "Admin") render();
+  } catch {
+    main.innerHTML =
+      "<p>Team access needs the hosted app and an internet connection.</p>" +
+      adminButton("Retry", "refresh");
+  }
+}
+document.addEventListener("click", async (e) => {
+  const control = e.target.closest("[data-admin]");
+  if (!control) return;
+  e.preventDefault();
+  const [cmd, id] = control.dataset.admin.split(":");
+  const d = panelData;
+  try {
+    if (cmd === "refresh") {
+      scrollTo(0, 0);
+      return loadPanel();
+    }
+    if (cmd === "open") {
+      location.href = "/#watch=" + id;
+      location.reload();
+      return;
+    }
+    if (cmd === "setup") {
+      const saved = new Set(state.regulars.map(normalize));
+      const additions = [...d.defaults, ...d.extra].filter(
+        (n) => !saved.has(normalize(n)),
+      );
+      if (additions.length + saved.size > 500)
+        return notice("Make space in Players first.");
+      state.regulars.push(...additions);
+      page = "Play";
+      render();
+      scrollTo(0, 0);
+      return;
+    }
+    if (cmd === "add") {
+      const name = $("#memberName").value.trim();
+      if (!name) return notice("Enter a player name.");
+      return loadPanel(await request("addMember", { name }));
+    }
+    if (
+      cmd === "remove" &&
+      confirm("Remove from the shared roster? Local lists are unchanged.")
+    ) {
+      return loadPanel(
+        await request("removeMember", {
+          name: [...d.defaults, ...d.extra][id],
+        }),
+      );
+    }
+    if (cmd === "end" && confirm("End the room for everyone?")) {
+      await request("end", { id });
+      return loadPanel();
+    }
+    if (cmd === "correct") {
+      const m = d.matches.find((r) => r.id === id);
+      modal.innerHTML =
+        scoreForm([
+          ...captains,
+          ...m.selected,
+          ...(m.result.star ? [m.result.star] : []),
+        ]) +
+        grid(
+          button("Cancel", "close") +
+            adminButton("Correct", "save:" + id, "dark"),
+        );
+      $("#runs0").value = m.result.a;
+      $("#runs1").value = m.result.b;
+      $("#star").value = m.result.star;
+      modal.showModal();
+    }
+    if (cmd === "save") {
+      const scores = readScores();
+      if (!scores) return;
+      await request("correct", { id, ...scores });
+      modal.close();
+      return loadPanel();
+    }
+  } catch (err) {
+    if (modal.open) modal.close();
+    notice(err.message);
+  }
+});
+if (!watching && new URLSearchParams(location.search).has("panel")) loadPanel();

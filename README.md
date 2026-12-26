@@ -17,15 +17,17 @@ Open http://localhost:3000. Set PORT to change the port. To invite friends, open
 
 1. Add names, paste a list, or import an .xlsx list with a Name column under Play. The captains are already included. A suffix such as +4 adds four numbered guests.
 2. Choose a shared player for odd attendance. Select a caller, heads or tails, and classic or snake draft order.
-3. For two phones choose Toss & invite, select your own side and privately send the one-use link to the other captain. The first browser to accept claims that seat. Anyone with the spectator link can watch and chat. A room creator chooses their side, so identities are not verified.
+3. On the hosted site, select Admin and sign in using the approved ChatGPT account. Each captain has their own dashboard and controls their own picks. Use Choose players to copy shared names into the local device roster. The other captain can join from their dashboard or through the invite. Spectators have read and chat access.
 4. Confirm picks in turn. Live squads lock automatically. The single-device flow also supports undo, trades and a poster.
-5. Enter the final runs and optional player of the match. The higher total wins and equal totals tie. Score difference does not represent a wicket margin. Each connected captain saves the result locally upon seeing it.
+5. Start the match after selecting squads. Select End match when play finishes. Enter the final runs and optional player of the match. The higher total wins and equal totals tie. Score difference does not represent a wicket margin. Each connected captain saves the result locally upon seeing it.
 
 ## Storage and privacy
 
-Local browser storage holds regulars, attendance, history and captain keys. Keep roster shortcuts and backups private. Resume on the same browser. A cleared browser loses the seat. Only share the spectator URL with people who should see the selected names and messages. No account is required. Live chat uses the room server, not peer-to-peer video or audio.
+The hosted Worker reads platform-authenticated identity headers and compares email addresses against the private PRIME_ADMINS setting, a JSON array in Dariya, Mishra, main admin order. PRIME_SQUAD contains the default names. Never expose either setting in public assets. The main admin can manage shared additions, close rooms and correct official results. A correction preserves the last previous result on the server. The admin dashboard covers the latest 100 hosted rooms. Local results are separate.
 
-Local Node rooms use memory. The hosted worker uses D1. Room access expires after 24 hours or when the host ends the room. Expired rows are purged when another room is created.
+The standalone Node demo uses local memory and invitation keys, without hosted identity or protected panels. Keep this demo on a trusted development network. Use the hosted site for official matches.
+
+Match access expires after 24 hours. Expired rows without a result are removed on the next room creation. Scored rooms remain stored for reporting. Invited spectators see the match lineup and chat. Imported regulars, local results and backups remain on the device. Clear browser data after using a shared device.
 
 ## Development
 

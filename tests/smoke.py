@@ -34,7 +34,7 @@ with sync_playwright() as w:
   p.wait_for_function("n=>match.picks.length===n",arg=i,timeout=6500)
   t=[p,q][p.evaluate('match.turn')]
   act(t,'pick'+str(i));act(t,'choose')
- act(q,'finish');q.fill('#runs0','70');q.fill('#runs1','71');act(q,'score')
+ act(q,'begin');q.wait_for_selector('[data-live=over]');act(q,'over');act(q,'ended');act(q,'finish');q.fill('#runs0','70');q.fill('#runs1','71');act(q,'score')
  fan.wait_for_function("match.result?.winner==='Prime Mishra'",timeout=6500)
  p.wait_for_function("state.history[0]?.winner==='Prime Mishra'",timeout=6500)
  assert not fan.locator('[data-live=finish]').count()

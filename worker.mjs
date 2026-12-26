@@ -10,7 +10,12 @@ export default {
           throw Error("Invalid request");
         const raw = await req.text();
         if (raw.length > 100000) throw Error("Limit reached");
-        return Response.json(await room(JSON.parse(raw), env.DB), {
+        const m = JSON.parse(raw),
+          actor = identity(req, env);
+        const result = ["panel", "addMember", "removeMember"].includes(m.action)
+          ? await dashboard(m, env, actor)
+          : await room(m, env.DB, actor);
+        return Response.json(result, {
           headers: { "Cache-Control": "no-store" },
         });
       } catch (e) {
