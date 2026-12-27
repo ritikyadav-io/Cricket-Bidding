@@ -72,14 +72,19 @@ function adminPanel() {
 }
 async function loadPanel(data) {
   page = "Admin";
+  const epoch = (loadPanel.epoch = (loadPanel.epoch || 0) + 1);
+  loadPanel.failed = false;
   main.innerHTML = '<div class="skeleton">Checking team access…</div>';
   try {
-    panelData = data || (await request("panel"));
+    const current = data || (await request("panel"));
+    if (epoch !== loadPanel.epoch || page !== "Admin" || watching) return;
+    panelData = current;
     if (panelData.role >= 0)
       syncRegulars([...panelData.defaults, ...panelData.extra]);
     if (page === "Admin") render();
   } catch (err) {
-    if (page !== "Admin") return;
+    if (page !== "Admin" || epoch !== loadPanel.epoch || watching) return;
+    loadPanel.failed = true;
     main.innerHTML =
       adminLogin(false) +
       "<p>" +
@@ -185,7 +190,7 @@ if (
 ) {
   request("panel")
     .then((data) => {
-      if (data.role < 0 || watching) return;
+      if (data.role < 0 || watching || page !== "Play") return;
       if (syncRegulars([...data.defaults, ...data.extra])) {
         const entry = $("main form input");
         const draft = entry?.value;
@@ -196,3 +201,7 @@ if (
     })
     .catch(() => {});
 }
+
+window.addEventListener("online", () => {
+  if (!watching && page === "Admin" && loadPanel.failed) loadPanel();
+});

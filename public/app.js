@@ -377,12 +377,12 @@ document.onclick = async (e) => {
     case "paste":
       return show(
         "Paste names",
-        '<textarea rows="6" placeholder="One per line or comma-separated"></textarea>',
+        '<textarea rows="6" placeholder="One per line, comma-separated, or paste spreadsheet rows"></textarea>',
         "import",
         "Add list",
       );
     case "import":
-      return add($("textarea").value);
+      return pastePlayers($("#action textarea").value);
     case "last":
       state.players = state.previous.filter((p) => state.regulars.includes(p));
       state.shared = "";

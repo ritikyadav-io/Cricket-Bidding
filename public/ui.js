@@ -54,7 +54,7 @@ drawer.onclick = (e) => {
 };
 const network = document.getElementById("network");
 function updateNetwork() {
-  network.hidden = navigator.onLine;
+  network.hidden = navigator.onLine !== false;
 }
 addEventListener("online", updateNetwork);
 addEventListener("offline", updateNetwork);
@@ -92,12 +92,35 @@ nativeButton.onclick = async () => {
   try {
     await installEvent.prompt();
     await installEvent.userChoice;
-  } finally {
+  } catch {
     installEvent = null;
-    installer.close();
+    updateInstall();
+    return;
+  } finally {
+    if (installEvent) installer.close();
+    installEvent = null;
   }
 };
 window.addEventListener("appinstalled", () => {
   installButton.hidden = true;
   installer.close();
+});
+function offerInstall() {
+  if (
+    installButton.hidden ||
+    document.hidden ||
+    location.hash ||
+    location.search ||
+    document.querySelector("dialog[open]") ||
+    document.activeElement?.matches("input,textarea,select") ||
+    sessionStorage.installOffered ||
+    !document.querySelector(".attendance")
+  )
+    return;
+  sessionStorage.installOffered = "yes";
+  installButton.click();
+}
+setTimeout(offerInstall, 5600);
+installer.addEventListener("close", () => {
+  sessionStorage.installOffered = "yes";
 });

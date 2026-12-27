@@ -79,3 +79,10 @@ Run node tests/communications.mjs for the socket and signaling test on port 4312
 Participants can publish a 30-minute invitation to an external Jitsi meeting. Anyone with the room link can see the invitation. Ending the invitation does not terminate the external meeting. The app checks the latest room while open. Optional notifications use the service worker, without a background Web Push subscription. Display names from fans are self-reported.
 
 Competition summaries use ESPN scoreboard data. The general feed uses ESPNcricinfo. Empty fixtures are skipped and provider coverage varies. Custom shopping items remain local. Checkout takes place at the retailer.
+
+### Reliability and reporting
+Use Node 24 and npm ci. Run npm test for the room, access, planner, Excel, retry and database tests. Apply indexes.sql after schema.sql, members.sql and planner.sql in a new database. D1 stores shared rooms. Reads use bound parameters and the dashboard fetches roster additions and room summaries in two queries. New official room actions reuse a request identifier for transport retries. A room retains its last 32 mutation identifiers.
+
+For a local DuckDB report, save a JSON backup from Data, then run npm run report -- /path/to/Prime-backup.json. The report counts wins and ties as percentages of all recorded games. It runs in memory with external access disabled. The mobile app does not download DuckDB.
+
+Excel loads on first use. Import a single column of names, or include Name, Playing and Role headers. A tab-separated table pasted from a spreadsheet opens a preview before replacing attendance. Plain lists append to attendance.

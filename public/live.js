@@ -150,7 +150,25 @@ function notice(msg) {
 }
 async function request(action, fields = {}) {
   const safe = ["panel", "read", "planRead", "planList"].includes(action);
+  const retryable =
+    !safe &&
+    (action === "create"
+      ? fields.lobby
+      : typeof match !== "undefined" &&
+        match?.lobby &&
+        [
+          "join",
+          "toss",
+          "common",
+          "pick",
+          "chat",
+          "startMatch",
+          "finishMatch",
+          "finish",
+        ].includes(action));
+  const requestId = retryable && globalThis.crypto?.randomUUID?.();
   const payload = JSON.stringify({
+    ...(requestId ? { requestId } : {}),
     action,
     id: roomId,
     key,
@@ -177,7 +195,7 @@ async function request(action, fields = {}) {
       throw Error();
     data = await res.json();
   } catch {
-    if (!safe)
+    if (!safe && !requestId)
       throw Error(
         "Could not confirm this change. Check for updates before retrying.",
       );
@@ -209,6 +227,10 @@ async function request(action, fields = {}) {
     clearTimeout(deadline);
   }
   if (data.error) throw Error(data.error);
+  if (typeof document !== "undefined") {
+    const badge = document.getElementById("network");
+    if (badge) badge.hidden = true;
+  }
   return data;
 }
 function showInvite(captain = false) {
@@ -362,7 +384,8 @@ function drawRoom() {
   }
 }
 async function sync(action = "read", fields = {}) {
-  if (busy && action === "read") return;
+  if (action === "read" && (busy || sync.reading)) return;
+  if (action === "read") sync.reading = true;
   if (action !== "read" && busy) return false;
   if (action !== "read") busy = true;
   try {
@@ -406,9 +429,39 @@ async function sync(action = "read", fields = {}) {
       match.shared !== r.shared ||
       String(match.seats) !== String(r.seats) ||
       match.result?.time !== r.result?.time ||
+      match.result?.winner !== r.result?.winner ||
+      match.result?.start !== r.result?.start ||
+      match.result?.end !== r.result?.end ||
       match.role !== r.role;
+    const justTossed = match?.lobby && match.first === null && r.first !== null;
+    const finished = r.lobby && r.result && !match?.result;
     match = r;
     if (changed) drawRoom();
+    if (justTossed) {
+      const reveal = document.createElement("div");
+      reveal.className = "reveal";
+      reveal.setAttribute("role", "status");
+      reveal.innerHTML =
+        "<b>" +
+        teams[r.caller] +
+        " called " +
+        ["heads", "tails"][r.call] +
+        "</b>" +
+        medallion(r.face) +
+        "<h2>" +
+        ["Heads", "Tails"][r.face] +
+        " · " +
+        teams[r.first] +
+        " first</h2>";
+      reveal.querySelector(".token").classList.add("spinning");
+      document.body.append(reveal);
+      setTimeout(() => reveal.remove(), 2400);
+    }
+    if (finished && action !== "finish") {
+      if (modal.open) modal.close();
+      notice("Result saved · Returning to Play");
+      setTimeout(() => $("#board [data-live=home]")?.click(), 4000);
+    }
     window.refreshConnection?.(r);
     $("#status").textContent =
       "● Live · " +
@@ -455,7 +508,12 @@ async function sync(action = "read", fields = {}) {
       return;
     }
     if (action === "read" && match) $("#status").textContent = "Reconnecting…";
-    else if (action === "create") {
+    else if (action === "read" && !match) {
+      clearTimeout(sync.retry);
+      sync.retry = setTimeout(() => {
+        if (!match && !document.hidden) sync();
+      }, 5000);
+    } else if (action === "create") {
       modal.innerHTML =
         "<h1>Toss unavailable</h1><p>" +
         esc(error.message) +
@@ -466,15 +524,17 @@ async function sync(action = "read", fields = {}) {
     } else notice(error.message);
     if (action === "read" && !match)
       main.innerHTML =
-        '<h1>Unable to join</h1><button onclick="location.reload()">Retry</button><a href="./">Return to Play</a>';
+        '<h1>Reconnecting…</h1><p>We’ll retry automatically.</p><button data-live="retry">Retry now</button><a href="./">Return to Play</a>';
     return false;
   } finally {
     if (action !== "read") busy = false;
+    else sync.reading = false;
   }
 }
 document.addEventListener("click", async (e) => {
   const id = e.target.closest("[data-live]")?.dataset.live;
   if (!id) return;
+  if (id === "retry") return sync();
   if (id === "lobby") {
     if (modal.open) modal.close();
     if (busy || watching || e.target.disabled) return;
@@ -732,3 +792,7 @@ if (!roomId && hash.has("regulars")) {
     modal.showModal();
   }
 }
+
+window.addEventListener("online", () => {
+  if (roomId) sync();
+});

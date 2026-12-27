@@ -13,13 +13,19 @@ export async function dashboard(m, env, actor) {
   const { role } = actor,
     db = env.DB;
   if (role < 0) {
-    if (m.action !== "panel") throw Error("Admin sign-in required.");
+    if (m.action !== "panel")
+      throw Object.assign(Error("Admin sign-in required."), {
+        publicMessage: true,
+      });
     return actor;
   }
   const defaults = JSON.parse(env.PUBLIC_LINEUP || env.PRIME_SQUAD || "[]");
   const canonical = (s) => s.trim().replace(/\s+/g, " ").toLowerCase();
   if (m.action === "addMember") {
-    if (typeof m.name !== "string") throw Error("Enter a player name.");
+    if (typeof m.name !== "string")
+      throw Object.assign(Error("Enter a player name."), {
+        publicMessage: true,
+      });
     const label = m.name.trim().replace(/\s+/g, " "),
       name = canonical(label);
     if (
@@ -29,7 +35,9 @@ export async function dashboard(m, env, actor) {
         .map(canonical)
         .includes(name)
     )
-      throw Error("Enter a unique name up to 48 characters.");
+      throw Object.assign(Error("Enter a unique name up to 48 characters."), {
+        publicMessage: true,
+      });
     const inserted = await db
       .prepare(
         "INSERT OR IGNORE INTO squad_members SELECT ?,?,?,? WHERE (SELECT count(*) FROM squad_members) < ?",
@@ -37,10 +45,13 @@ export async function dashboard(m, env, actor) {
       .bind(name, label, role, Date.now(), 500 - defaults.length)
       .run();
     if (!inserted.meta.changes)
-      throw Error("Name already saved or roster full.");
+      throw Object.assign(Error("Name already saved or roster full."), {
+        publicMessage: true,
+      });
   }
   if (m.action === "removeMember") {
-    if (role !== 2) throw Error("Main admin only.");
+    if (role !== 2)
+      throw Object.assign(Error("Main admin only."), { publicMessage: true });
     await db
       .prepare("DELETE FROM squad_members WHERE name_key=?")
       .bind(canonical(m.name))
@@ -52,7 +63,7 @@ export async function dashboard(m, env, actor) {
   const rows = (
     await db
       .prepare(
-        "SELECT id, body, expires FROM rooms WHERE json_extract(body,'$.official')=1 ORDER BY json_extract(body,'$.created') DESC LIMIT 100",
+        "SELECT id, json_remove(body,'$.chat','$.keys','$.bidToken','$.video','$.applied','$.huddleOwner','$.players','$.priorResult') AS body, json_array_length(body,'$.players') AS player_count, expires FROM rooms WHERE json_extract(body,'$.official')=1 ORDER BY json_extract(body,'$.created') DESC LIMIT 100",
       )
       .all()
   ).results;
@@ -69,7 +80,7 @@ export async function dashboard(m, env, actor) {
       result: r.result,
       phase: r.phase,
       waiting: !!r.invite,
-      count: r.players.length + 2,
+      count: row.player_count + 2,
       selected: r.picks
         .filter((x) => role === 2 || x.role === role)
         .map((x) => x.player),

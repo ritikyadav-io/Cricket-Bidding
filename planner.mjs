@@ -204,7 +204,9 @@ export async function plan(m, db, { role }) {
           p.cancelled = !p.cancelled;
           break;
         default:
-          throw Error("Unknown plan action.");
+          throw Object.assign(Error("Unknown plan action."), {
+            publicMessage: true,
+          });
       }
     }
     const result = await db
@@ -216,5 +218,7 @@ export async function plan(m, db, { role }) {
     if (result.meta.changes)
       return showPlan(m.id, row.day, p, role, m.token, row.version + 1);
   }
-  throw Error("Please retry your reply.");
+  throw Object.assign(Error("Please retry your reply."), {
+    publicMessage: true,
+  });
 }

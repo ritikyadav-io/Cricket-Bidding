@@ -1,4 +1,4 @@
-const key = "prime-v23";
+const key = "prime-v24";
 self.oninstall = (e) =>
   e.waitUntil(
     caches
@@ -20,7 +20,6 @@ self.oninstall = (e) =>
           "ui.js",
           "features.js",
           "dm.woff2",
-          "excel.js",
           "regulars.js",
           "sport.ttf",
           "app.js",
@@ -44,6 +43,13 @@ self.onfetch = (e) =>
         if (hit) return hit;
         try {
           const response = await fetch(e.request);
+          if (new URL(e.request.url).pathname === "/excel.js" && response.ok) {
+            const copy = response.clone();
+            caches
+              .open(key)
+              .then((cache) => cache.put(e.request, copy))
+              .catch(() => {});
+          }
           if (response.status === 404 && e.request.mode === "navigate") {
             const missing = await caches.match("./404.html");
             return new Response(missing.body, {

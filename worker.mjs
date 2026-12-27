@@ -50,11 +50,21 @@ export default {
           req.method !== "POST" ||
           !req.headers.get("content-type")?.startsWith("application/json")
         )
-          throw Error("Invalid request");
+          throw Object.assign(Error("Invalid request"), {
+            publicMessage: true,
+          });
         const raw = await req.text();
-        if (raw.length > 100000) throw Error("Limit reached");
-        const m = JSON.parse(raw),
-          actor = identity(req, env);
+        if (raw.length > 100000)
+          throw Object.assign(Error("Limit reached"), { publicMessage: true });
+        let m;
+        try {
+          m = JSON.parse(raw);
+        } catch {
+          return Response.json({ error: "Invalid request." }, { status: 400 });
+        }
+        if (!m || typeof m.action !== "string")
+          return Response.json({ error: "Choose an action." }, { status: 400 });
+        const actor = identity(req, env);
         const result =
           typeof m.action === "string" && m.action.startsWith("plan")
             ? await plan(m, env.DB, actor)
@@ -68,11 +78,11 @@ export default {
       } catch (e) {
         return Response.json(
           {
-            error: e.message.startsWith("D1")
-              ? "Room storage unavailable"
-              : e.message,
+            error: e?.publicMessage
+              ? e.message
+              : "Service temporarily unavailable. Please retry.",
           },
-          { status: 400 },
+          { status: e?.publicMessage ? 400 : 503 },
         );
       }
     }
@@ -85,6 +95,9 @@ export default {
         "Content-Type": type,
         "Cache-Control": "no-cache",
         "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        "Permissions-Policy":
+          "camera=(self), microphone=(self), geolocation=()",
       },
     });
   },

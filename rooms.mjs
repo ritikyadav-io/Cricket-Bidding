@@ -1,7 +1,7 @@
 const teams = ["Prime Dariya", "Prime Mishra"];
 const uuid = () => crypto.randomUUID();
 const requireThat = (ok, message) => {
-  if (!ok) throw Error(message);
+  if (!ok) throw Object.assign(Error(message), { publicMessage: true });
 };
 const text = (s, max = 48) =>
   typeof s === "string" && s.trim().length > 0 && s.length <= max;
@@ -307,7 +307,9 @@ export function update(r, m, actor) {
     case "read":
       break;
     default:
-      throw Error("Unknown room action.");
+      throw Object.assign(Error("Unknown room action."), {
+        publicMessage: true,
+      });
   }
   return role;
 }
@@ -324,8 +326,14 @@ export async function room(m, db, actor) {
     if (m.action === "pick")
       requireThat(actor.role === 0 || actor.role === 1, "Captains only.");
   }
-  const create = m.action === "create",
-    id = create ? uuid() : m.id;
+  const create = m.action === "create";
+  const op =
+    typeof m.requestId === "string" &&
+    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(m.requestId)
+      ? m.requestId
+      : null;
+  const retryCreate = create && m.lobby === true && actor?.role === 2 && op;
+  const id = create ? retryCreate || uuid() : m.id;
   requireThat(text(id, 40), "Invalid room.");
   const now = Date.now();
   if (create) {
@@ -339,40 +347,48 @@ export async function room(m, db, actor) {
     else for (const [key, v] of memory) if (v.expires < now) memory.delete(key);
   }
   for (let retry = 0; retry < 4; retry++) {
-    const row = create
-      ? null
-      : db
-        ? await db.prepare("SELECT * FROM rooms WHERE id=?").bind(id).first()
-        : memory.get(id);
+    const row =
+      create && !retryCreate
+        ? null
+        : db
+          ? await db.prepare("SELECT * FROM rooms WHERE id=?").bind(id).first()
+          : memory.get(id);
     requireThat(
       create ||
         (row &&
           (row.expires > now || (actor?.role === 2 && m.action === "correct"))),
       "Room closed or expired.",
     );
-    const lobby = create && m.lobby === true;
+    if (create && row)
+      requireThat(
+        row.expires > now && JSON.parse(row.body).creation === op,
+        "Start a fresh room.",
+      );
+    const lobby = create && m.lobby === true && !row;
     if (lobby)
       requireThat(
         actor?.role === 2,
         "Only the main admin can create a live draft.",
       );
-    const r = create
-      ? make(
-          lobby
-            ? {
-                ...m,
-                host: 0,
-                call: 0,
-                caller: 0,
-                snake: false,
-                shared: m.players?.length % 2 ? m.players[0] : "",
-              }
-            : m,
-        )
-      : JSON.parse(row.body);
+    const r =
+      create && !row
+        ? make(
+            lobby
+              ? {
+                  ...m,
+                  host: 0,
+                  call: 0,
+                  caller: 0,
+                  snake: false,
+                  shared: m.players?.length % 2 ? m.players[0] : "",
+                }
+              : m,
+          )
+        : JSON.parse(row.body);
     if (lobby)
       Object.assign(r, {
         lobby: true,
+        creation: op,
         bidToken: uuid(),
         seats: [false, false],
         first: null,
@@ -382,7 +398,7 @@ export async function room(m, db, actor) {
         shared: "",
       });
 
-    if (create && actor) {
+    if (create && actor && !row) {
       r.official = true;
       r.created = now;
     }
@@ -390,16 +406,28 @@ export async function room(m, db, actor) {
       !r.closed || (actor?.role === 2 && m.action === "correct"),
       "Room closed.",
     );
-    const role = create ? (actor?.role ?? r.host) : update(r, m, actor);
-    const version = (row?.version || 0) + Number(m.action !== "read");
-    if (m.action !== "read") {
+    const event =
+      op && r.lobby && !create && m.action !== "read"
+        ? [actor?.role, m.action, op].join(":")
+        : null;
+    const repeated = !!(
+      (create && row) ||
+      (event && r.applied?.includes(event))
+    );
+    const role = create
+      ? (actor?.role ?? r.host)
+      : update(r, repeated ? { ...m, action: "read" } : m, actor);
+    const write = m.action !== "read" && !repeated;
+    const version = (row?.version || 0) + Number(write);
+    if (write) {
+      if (event) r.applied = [...(r.applied || []).slice(-31), event];
       const body = JSON.stringify(r),
         expires = row?.expires || now + (r.lobby ? 30 : 1) * 86400000;
       if (db) {
         const q = create
           ? db
               .prepare(
-                "INSERT INTO rooms(id,version,body,expires) VALUES (?,?,?,?)",
+                "INSERT OR IGNORE INTO rooms(id,version,body,expires) VALUES (?,?,?,?)",
               )
               .bind(id, version, body, expires)
           : db
@@ -412,6 +440,8 @@ export async function room(m, db, actor) {
     }
     const {
       keys,
+      creation,
+      applied,
       bidToken,
       invite,
       last,
@@ -449,5 +479,5 @@ export async function room(m, db, actor) {
       key: !actor && (create || m.action === "join") ? keys[role] : undefined,
     };
   }
-  throw Error("Room busy. Try again.");
+  throw Object.assign(Error("Room busy. Try again."), { publicMessage: true });
 }

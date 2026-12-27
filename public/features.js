@@ -131,21 +131,120 @@ function saveFile(name, content) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
+let excelLoading;
+function loadExcel() {
+  if (window.ExcelJS) return Promise.resolve();
+  if (!excelLoading)
+    excelLoading = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "excel.js";
+      script.onload = () => resolve();
+      script.onerror = () => {
+        excelLoading = null;
+        script.remove();
+        reject(Error("Excel unavailable"));
+      };
+      document.head.append(script);
+    });
+  return excelLoading;
+}
 async function importSheet(file) {
+  const bytes = await file.arrayBuffer();
+  const zip = new DataView(bytes);
+  if (bytes.byteLength < 22 || zip.getUint32(0, true) !== 0x04034b50)
+    throw Error();
+  let end = bytes.byteLength - 22;
+  while (end >= 0 && zip.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw Error();
+  let offset = zip.getUint32(end + 16, true),
+    total = 0;
+  const count = zip.getUint16(end + 10, true);
+  if (count > 500) throw Error();
+  for (let i = 0; i < count; i++) {
+    if (zip.getUint32(offset, true) !== 0x02014b50) throw Error();
+    total += zip.getUint32(offset + 24, true);
+    if (total > 20000000) throw Error();
+    offset +=
+      46 +
+      zip.getUint16(offset + 28, true) +
+      zip.getUint16(offset + 30, true) +
+      zip.getUint16(offset + 32, true);
+  }
+  await loadExcel();
   const book = new ExcelJS.Workbook();
-  await book.xlsx.load(await file.arrayBuffer());
-  const sheet = book.getWorksheet("Players") || book.worksheets[0];
-  const headers = sheet.getRow(1).values.map((v) => normalize(String(v)));
-  const col = headers.findIndex((v) =>
-    ["name", "player", "player name"].includes(v),
-  );
-  if (col < 1) throw Error();
+  await book.xlsx.load(bytes);
+  const sheet =
+    book.getWorksheet("Players") ||
+    book.worksheets.find((w) => w.actualRowCount);
+  if (!sheet || sheet.actualRowCount > 550 || sheet.columnCount > 100)
+    throw Error();
+  const table = [];
+  sheet.eachRow((r) => {
+    const cells = [];
+    r.eachCell((cell, i) => {
+      cells[i - 1] = cell.text.trim();
+    });
+    table.push(cells);
+  });
+  reviewTable(table);
+}
+function pastePlayers(text) {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length > 550 || text.length > 30000)
+    return show("Check list", "Use 500 players or fewer.");
+  if (
+    !text.includes("\t") &&
+    !/^(name|full name|player|player name|players)([,;]|$)/i.test(
+      lines[0].trim(),
+    )
+  )
+    return add(text);
+  try {
+    reviewTable(lines.map((l) => l.split(text.includes("\t") ? "\t" : /[,;]/)));
+  } catch {
+    show(
+      "Check list",
+      "Use a Name column with one player per row. Mark Playing as Yes or No.",
+    );
+  }
+}
+function reviewTable(table) {
+  const aliases = [
+    "name",
+    "player",
+    "player name",
+    "full name",
+    "players",
+    "player names",
+  ];
+  let col = -1,
+    headers = [],
+    start = 0;
+  for (let i = 0; i < Math.min(10, table.length); i++) {
+    const fields = Array.from(table[i], (v) => normalize(String(v ?? "")));
+    const n = fields.findIndex((v) => aliases.includes(v));
+    if (n !== -1) {
+      col = n;
+      headers = fields;
+      start = i + 1;
+      break;
+    }
+  }
+  if (col < 0) {
+    const used = new Set();
+    for (const row of table)
+      row.forEach((v, i) => {
+        if (String(v).trim()) used.add(i);
+      });
+    if (used.size !== 1) throw Error();
+    col = [...used][0];
+  }
   const names = new Set([...captains, ...teams].map(normalize));
   let skip = 0;
   const rows = [];
-  sheet.eachRow((r, i) => {
-    if (i === 1) return;
-    const read = (n) => (n > 0 ? r.getCell(n).text.trim() : "");
+  const saved = new Map(state.regulars.map((v) => [normalize(v), v]));
+  table.slice(start).forEach((r) => {
+    const read = (n) => String(r[n] ?? "").trim();
     const p = read(col).replace(/\s+/g, " ");
     if (!p) return;
     const key = normalize(p);
@@ -170,7 +269,7 @@ async function importSheet(file) {
     )
       throw Error();
     rows.push({
-      name: state.regulars.find((v) => normalize(v) === key) || p,
+      name: saved.get(key) || p,
       role: roles.find(
         (v) => normalize(v) === normalize(read(headers.indexOf("role"))),
       ),
@@ -261,7 +360,10 @@ function chooseFile(excel) {
         '<div class="skeleton" role="status">Checking file…</div>';
       modal.showModal();
       if (f.size > 5000000) throw Error();
-      if (excel) return await importSheet(f);
+      if (excel) {
+        if (!/\.xlsx$/i.test(f.name)) throw Error();
+        return await importSheet(f);
+      }
       pending = JSON.parse(await f.text());
       if (!validBackup(pending)) throw Error();
       show(
@@ -278,7 +380,7 @@ function chooseFile(excel) {
       show(
         "Check file",
         excel
-          ? "Use the Excel template with 1–500 names (48 characters each) and Yes or No for Playing. Maximum 5 MB."
+          ? "Use an .xlsx file with a Name column or one column of names. Up to 500 players, 48 characters each and 5 MB. Playing accepts Yes or No."
           : "Choose a valid Prime Draft JSON backup under 5 MB.",
       );
     }

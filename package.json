@@ -1,9 +1,14 @@
 {
   "scripts": {
     "start": "node server.mjs",
-    "dev": "node server.mjs"
+    "dev": "node server.mjs",
+    "report": "node report.mjs",
+    "test": "node --test tests/*.mjs"
   },
   "dependencies": {
     "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@duckdb/node-api": "^2.0.1-r.2"
   }
 }

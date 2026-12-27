@@ -60,7 +60,13 @@ const server = createServer(async (req, res) => {
       res.end(JSON.stringify(result));
     } catch (error) {
       res.statusCode = 400;
-      res.end(JSON.stringify({ error: error.message }));
+      res.end(
+        JSON.stringify({
+          error: error.publicMessage
+            ? error.message
+            : "Check the request and try again.",
+        }),
+      );
     }
     return;
   }
