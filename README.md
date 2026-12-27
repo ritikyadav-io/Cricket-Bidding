@@ -74,3 +74,8 @@ Run npm ci and npm start for a local demo. The Node demo uses in-memory captain 
 WebSocket notifications signal room version changes. Clients also refresh over HTTP to cover disconnections and separate server instances. Captain video requires HTTPS or localhost and microphone and camera permissions. Calls use STUN without a TURN relay. Restrictive mobile networks may prevent a connection. Live scores come from the ESPNcricinfo RSS feed with links to full external scorecards.
 
 Run node tests/communications.mjs for the socket and signaling test on port 43128.
+
+### Room invitations and scores
+Participants can publish a 30-minute invitation to an external Jitsi meeting. Anyone with the room link can see the invitation. Ending the invitation does not terminate the external meeting. The app checks the latest room while open. Optional notifications use the service worker, without a background Web Push subscription. Display names from fans are self-reported.
+
+Competition summaries use ESPN scoreboard data. The general feed uses ESPNcricinfo. Empty fixtures are skipped and provider coverage varies. Custom shopping items remain local. Checkout takes place at the retailer.

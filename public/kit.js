@@ -62,23 +62,34 @@ function splitCost(total, count) {
     : "₹" + (base / 100).toFixed(2) + " each";
 }
 function supplies() {
+  equipment.splice(6);
+  const custom = Array.isArray(kit.custom)
+    ? kit.custom
+        .filter((n) => typeof n === "string" && n.length <= 42)
+        .slice(0, 40)
+    : [];
+  kit.custom = custom;
+  for (const item of custom) equipment.push([item, item, 1]);
   const n = kitSize();
   return `<div class="pitch"><small>Match organiser · ${n} playing</small><h1>Kit & supplies</h1><p id="progressLabel"></p><progress id="packed" max="6"></progress></div>
  <p>Water starts at one bottle per player. Adjust quantities and tick items when packed.</p>
- ${equipment.map(([name], i) => `<article class="supply"><input type="checkbox" aria-label="Packed ${name}" data-packed="${i}" ${kit[i]?.done ? "checked" : ""} ${units(i) ? "" : "disabled"}><b>${name}</b><button data-step="-1" data-item="${i}" aria-label="Reduce ${name}">−</button><output>${units(i)}</output><button data-step="1" data-item="${i}" aria-label="Add ${name}">+</button></article>`).join("")}
+ ${equipment.map(([name], i) => `<article class="supply"><input type="checkbox" aria-label="Packed ${esc(name).replaceAll('"', "&quot;")}" data-packed="${i}" ${kit[i]?.done ? "checked" : ""} ${units(i) ? "" : "disabled"}><b>${esc(name).replaceAll('"', "&quot;")}</b><button data-step="-1" data-item="${i}" aria-label="Reduce ${esc(name).replaceAll('"', "&quot;")}">−</button><output>${units(i)}</output><button data-step="1" data-item="${i}" aria-label="Add ${esc(name).replaceAll('"', "&quot;")}">+</button></article>`).join("")}
+ <div class="row"><input id="extraSupply" maxlength="42" placeholder="Add a supply" aria-label="Supply name"><button type="button" class="dark" id="addSupply">Add</button></div>
  <div class="row">${button("Auto water", "water", "link")}${button("Share list", "shopping", "link")}</div>
- <h3>Shop for an item</h3><select id="itemSearch" aria-label="Search item">${equipment.map(([name], i) => '<option value="' + i + '">' + name + "</option>").join("")}</select>
+ ${custom.length ? '<button class="link" id="removeSupply">Remove selected custom item</button>' : ""}
+ <h3>Shop for an item</h3><select id="itemSearch" aria-label="Search item">${equipment.map(([name], i) => '<option value="' + i + '">' + esc(name) + "</option>").join("")}</select>
  <div class="grid shops"><a id="blink" target="_blank" rel="noopener noreferrer">Blinkit ↗</a><a id="zepto" target="_blank" rel="noopener noreferrer">Zepto ↗</a></div>
+ <label>Store search<input id="storeQuery" maxlength="90" placeholder="Product or brand"></label>
  <p>Confirm prices, address and payment in the store. If the store doesn’t open, copy the search into its app.</p>
  <button class="link" id="copySearch">Copy search</button>
  <h3>Split the bill</h3><label>Total paid in ₹<input id="bill" type="number" inputmode="decimal" min="0" max="999999" step="0.01" placeholder="0.00" value="${Number(kit.bill) || ""}"></label>
  <p id="shareValue" role="status"></p>
  ${button("Reset supplies", "kitreset", "link")}`;
 }
-function shopLinks() {
-  const query = encodeURIComponent(
-    equipment[Number($("#itemSearch").value)][1],
-  );
+function shopLinks(reset = false) {
+  if (reset || !$("#storeQuery").value.trim())
+    $("#storeQuery").value = equipment[Number($("#itemSearch").value)][1];
+  const query = encodeURIComponent($("#storeQuery").value.trim());
   $("#blink").href = "https://blinkit.com/s/?q=" + query;
   $("#zepto").href = "https://www.zepto.com/search?query=" + query;
 }
@@ -129,8 +140,28 @@ function kitAction(cmd) {
   render();
 }
 document.addEventListener("click", (e) => {
+  if (e.target.id === "addSupply") {
+    const n = $("#extraSupply").value.trim().replace(/\s+/g, " ");
+    if (!n || equipment.some(([label]) => normalize(n) === normalize(label)))
+      return notice("Enter a new item.");
+    if (kit.custom.length >= 40) return notice("Up to 40 extra supplies.");
+    kit.custom.push(n);
+    render();
+    $("#itemSearch").value = equipment.length - 1;
+    shopLinks(true);
+    return;
+  }
+  if (e.target.id === "removeSupply") {
+    const i = Number($("#itemSearch").value);
+    if (i < 6) return notice("Select a custom item in the shop list first.");
+    kit.custom.splice(i - 6, 1);
+    for (let j = i; j < equipment.length - 1; j++) kit[j] = kit[j + 1];
+    delete kit[equipment.length - 1];
+    render();
+    return;
+  }
   if (e.target.id === "copySearch") {
-    const query = equipment[Number($("#itemSearch").value)][1];
+    const query = $("#storeQuery").value.trim();
     navigator.clipboard
       ?.writeText(query)
       .then(() => notice("Search copied"))
@@ -152,7 +183,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("change", (e) => {
   const el = e.target;
-  if (el.id === "itemSearch") shopLinks();
+  if (el.id === "itemSearch") shopLinks(true);
   if (el.dataset.packed !== undefined) {
     const i = Number(el.dataset.packed);
     kit[i] = { qty: units(i), done: el.checked };
@@ -160,6 +191,7 @@ document.addEventListener("change", (e) => {
   }
 });
 document.addEventListener("input", (e) => {
+  if (e.target.id === "storeQuery" && e.target.value.trim()) shopLinks();
   if (e.target.id !== "bill") return;
   if (!e.target.validity.valid) {
     $("#shareValue").textContent = "Enter a valid amount up to ₹999999.";

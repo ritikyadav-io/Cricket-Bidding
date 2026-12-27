@@ -112,6 +112,37 @@ export function update(r, m, actor) {
       }
       break;
     }
+    case "huddle": {
+      requireThat(
+        !r.huddle || r.huddle.until < Date.now(),
+        "A group call is already open.",
+      );
+      requireThat(
+        text(m.name, 22) && text(m.secret, 50) && m.secret.length >= 32,
+        "Enter a display name.",
+      );
+      r.huddle = {
+        id: uuid(),
+        name:
+          role === 2
+            ? "Main admin"
+            : role >= 0
+              ? teams[role]
+              : "Fan · " + m.name.trim(),
+        until: Date.now() + 1800000,
+      };
+      r.huddleOwner = m.secret;
+      break;
+    }
+    case "dismissCall": {
+      requireThat(
+        r.huddle && (role >= 0 || (m.secret === r.huddleOwner && !!m.secret)),
+        "Only the caller or an admin can end the invitation.",
+      );
+      delete r.huddle;
+      delete r.huddleOwner;
+      break;
+    }
     case "chat":
       requireThat(text(m.message, 250), "Use 1–250 characters.");
       requireThat(
@@ -129,6 +160,7 @@ export function update(r, m, actor) {
                 ? "Main admin"
                 : teams[role],
           message: m.message.trim(),
+          time: Date.now(),
         },
       ];
       break;
@@ -203,7 +235,7 @@ export async function room(m, db, actor) {
         actor.role === 2 || (actor.role === m.host && actor.role >= 0),
         "Sign in with your captain account.",
       );
-    if (!["read", "chat"].includes(m.action))
+    if (!["read", "chat", "huddle", "dismissCall"].includes(m.action))
       requireThat(actor.role >= 0, "Admin sign-in required.");
     if (m.action === "pick")
       requireThat(actor.role === 0 || actor.role === 1, "Captains only.");
@@ -263,9 +295,19 @@ export async function room(m, db, actor) {
         if (!(await q.run()).meta.changes) continue;
       } else memory.set(id, { body, version, expires });
     }
-    const { keys, invite, last, priorResult, video, ...data } = r;
+    const {
+      keys,
+      invite,
+      last,
+      priorResult,
+      video,
+      huddleOwner,
+      huddle,
+      ...data
+    } = r;
     return {
       ...data,
+      huddle: huddle?.until > now ? huddle : undefined,
       video: [0, 1].includes(role) && video?.until > now ? video : undefined,
       id,
       role,

@@ -41,3 +41,59 @@ export async function scores() {
     },
   });
 }
+const leagueCache = new Map();
+export async function leagueFeed(id) {
+  if (!["8048", "8044", "8604", "8653", "8674", "8660"].includes(id))
+    return new Response(null, { status: 404 });
+  let item = leagueCache.get(id);
+  if (!item || Date.now() - item.at > 90000) {
+    try {
+      const res = await fetch(
+        "https://site.api.espn.com/apis/site/v2/sports/cricket/" +
+          id +
+          "/scoreboard",
+        { signal: AbortSignal.timeout(8000) },
+      );
+      const data = await res.json();
+      if (!res.ok || String(data.leagues[0].id) !== id) throw Error();
+      item = {
+        at: Date.now(),
+        league: data.leagues[0].name,
+        games: data.events
+          .filter(
+            (e) => e?.id && e.date && e.competitions?.[0]?.competitors?.length,
+          )
+          .map((e) => {
+            const c = e.competitions[0];
+            return {
+              id: e.id,
+              date: e.date,
+              name: e.name,
+              venue: c.venue?.fullName,
+              status: e.status?.type?.detail,
+              state: e.status?.type?.state,
+              note: c.notes?.[0]?.headline,
+              teams: c.competitors.map((t) => ({
+                name: t.team.displayName,
+                score: t.score,
+                winner: t.winner,
+                innings: t.linescores
+                  ?.filter((l) => l.isBatting)
+                  .map((l) => ({
+                    runs: l.runs,
+                    wickets: l.wickets,
+                    overs: l.overs,
+                  })),
+              })),
+            };
+          }),
+      };
+      leagueCache.set(id, item);
+    } catch {
+      if (!item) return new Response(null, { status: 503 });
+    }
+  }
+  return Response.json(item, {
+    headers: { "Cache-Control": "public,max-age=60" },
+  });
+}

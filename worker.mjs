@@ -13,6 +13,7 @@ export default {
           },
         },
       );
+    if (path.startsWith("/api/league/")) return leagueFeed(path.slice(12));
     if (path === "/api/scores") return scores();
     if (
       path === "/api/ws" &&

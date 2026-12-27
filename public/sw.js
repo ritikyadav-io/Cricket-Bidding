@@ -1,4 +1,4 @@
-const key = "prime-v19";
+const key = "prime-v20";
 self.oninstall = (e) =>
   e.waitUntil(
     caches
@@ -12,6 +12,7 @@ self.oninstall = (e) =>
           "match.css",
           "live.js",
           "connect.js",
+          "alerts.js",
           "kit.js",
           "admin.js",
           "plan.js",
@@ -77,3 +78,9 @@ self.onactivate = (e) =>
     ]),
   );
 self.skipWaiting();
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const id = e.notification.data?.id;
+  if (/^[a-f0-9-]{36}$/.test(id))
+    e.waitUntil(self.clients.openWindow("/#watch=" + id));
+});

@@ -117,7 +117,7 @@ function openRoom() {
   $("aside").hidden = true;
   $("#menu").hidden = true;
   main.innerHTML =
-    '<div id="board"></div><div id="calls"></div><details id="discussion"><summary>Room chat</summary><div id="messages" role="log"></div><form id="talk"><input id="message" maxlength="250" aria-label="Chat message" placeholder="Share a thought" required><button class="dark">Send</button></form></details><div id="tools"></div>';
+    '<div id="groupCall"></div><div id="board"></div><div id="calls"></div><details id="discussion"><summary>Room chat</summary><div id="messages" role="log"></div><form id="talk"><input id="message" maxlength="250" aria-label="Chat message" placeholder="Share a thought" required><button class="dark">Send</button></form></details><div id="tools"></div>';
   $("#talk").onsubmit = async (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -125,7 +125,7 @@ function openRoom() {
     if (
       await sync("chat", {
         message: field.value,
-        name: sessionStorage.fan || "Guest",
+        name: sessionStorage.fan || localStorage.chatAlias || "Guest",
       })
     )
       field.value = "";
@@ -271,7 +271,20 @@ async function sync(action = "read", fields = {}) {
       log.innerHTML =
         r.chat
           .map(
-            (m) => "<p><b>" + esc(m.author) + "</b> " + esc(m.message) + "</p>",
+            (m) =>
+              "<p><b>" +
+              esc(m.author) +
+              "</b> " +
+              esc(m.message) +
+              (m.time
+                ? "<small>" +
+                  new Date(m.time).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }) +
+                  "</small>"
+                : "") +
+              "</p>",
           )
           .join("") || "<p>Start the conversation.</p>";
       $("#discussion summary").textContent = "Room chat · " + r.chat.length;
@@ -424,7 +437,7 @@ document.addEventListener("click", async (e) => {
       act("Save", "fan", "dark");
     modal.showModal();
   } else if (id === "fan") {
-    sessionStorage.fan = $("#fan").value.trim();
+    localStorage.chatAlias = sessionStorage.fan = $("#fan").value.trim();
     modal.close();
   } else if (id.startsWith("pick")) {
     const player = match.players[Number(id.slice(4))];

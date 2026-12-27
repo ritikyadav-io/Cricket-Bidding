@@ -1,5 +1,5 @@
 import { WebSocketServer } from "ws";
-import { subscribe, publish, scores } from "./transport.mjs";
+import { subscribe, publish, scores, leagueFeed } from "./transport.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -15,8 +15,10 @@ const types = {
   webmanifest: "application/manifest+json",
 };
 const server = createServer(async (req, res) => {
-  if (req.url === "/api/scores") {
-    const feed = await scores();
+  if (req.url === "/api/scores" || req.url.startsWith("/api/league/")) {
+    const feed = await (req.url === "/api/scores"
+      ? scores()
+      : leagueFeed(req.url.slice(12)));
     res.writeHead(feed.status, Object.fromEntries(feed.headers));
     res.end(await feed.text());
     return;

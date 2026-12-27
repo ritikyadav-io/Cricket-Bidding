@@ -97,6 +97,7 @@
   }
   window.refreshConnection = (r) => {
     listen(r.id);
+    window.roomAlerts?.(r);
     const box = $("#calls"),
       v = r.video;
     if (!box) return;
@@ -169,7 +170,71 @@
     const target = $("#scoreFeed");
     if (!target || !modal.open) return;
     try {
-      const response = await fetch("/api/scores");
+      const league = $("#competition").value;
+      const epoch = (target.dataset.epoch = String(
+        Number(target.dataset.epoch || 0) + 1,
+      ));
+      const response = await fetch(
+        league ? "/api/league/" + league : "/api/scores",
+      );
+      if (target.dataset.epoch !== epoch) return;
+      if (league && response.ok) {
+        const d = await response.json();
+        if (target.dataset.epoch !== epoch) return;
+        target.innerHTML =
+          "<p>" +
+          esc(d.league) +
+          " · ESPN · Checked " +
+          esc(new Date(d.at).toLocaleString()) +
+          "</p>" +
+          (d.games
+            .map((g) => {
+              const date = new Date(g.date);
+              const lines = g.teams
+                .map((t) => {
+                  const innings = (t.innings || [])
+                    .map(
+                      (l) =>
+                        esc(l.runs) +
+                        "/" +
+                        esc(l.wickets) +
+                        " (" +
+                        esc(l.overs) +
+                        " ov)",
+                    )
+                    .join(" &amp; ");
+                  return (
+                    '<div class="row"><b>' +
+                    esc(t.name) +
+                    (t.winner ? " ✓" : "") +
+                    "</b><strong>" +
+                    (innings || esc(t.score || "—")) +
+                    "</strong></div>"
+                  );
+                })
+                .join("");
+              return (
+                "<article><small>" +
+                esc(g.status || "Match") +
+                " · " +
+                esc(date.toLocaleString()) +
+                "</small>" +
+                lines +
+                "<p>" +
+                esc(g.note || g.venue || "") +
+                '</p><a target="_blank" rel="noopener" href="https://www.espncricinfo.com/ci/engine/match/' +
+                encodeURIComponent(g.id) +
+                '.html">Full scorecard ↗</a></article>'
+              );
+            })
+            .join("") || "<p>No matches listed for this competition.</p>");
+        if (league === "8048")
+          target.insertAdjacentHTML(
+            "beforeend",
+            '<a class="access" href="https://www.iplt20.com/matches/results" target="_blank" rel="noopener">Official IPL results ↗</a>',
+          );
+        return;
+      }
       if (!response.ok) throw Error();
       const xml = new DOMParser().parseFromString(
         await response.text(),
@@ -205,8 +270,13 @@
   document.addEventListener("click", (e) => {
     if (!e.target.closest("[data-scores]")) return;
     modal.innerHTML =
-      '<div class="row"><h1>Live scores</h1><button id="exitScores">Close</button></div><input type="search" id="findScore" placeholder="Find a team" aria-label="Find a team"><div id="scoreFeed" class="scores"><p>Checking fixtures…</p></div>' +
+      '<div class="row"><h1>Live scores</h1><button id="exitScores">Close</button></div><select id="competition" aria-label="Competition"><option value="">All matches · ESPNcricinfo</option><option value="8048">IPL · India</option><option value="8044">Big Bash League · Australia</option><option value="8604">ICC Men’s T20 World Cup</option><option value="8674">ICC Women’s Championship</option><option value="8653">Bangladesh Premier League</option><option value="8660">National T20 Cup</option></select><input type="search" id="findScore" placeholder="Find a team" aria-label="Find a team"><div id="scoreFeed" class="scores"><p>Checking fixtures…</p></div>' +
       link;
+    $("#competition").onchange = () => {
+      $("#findScore").value = "";
+      $("#scoreFeed").textContent = "Checking competition…";
+      refresh();
+    };
     $("#exitScores").onclick = () => modal.close();
     $("#findScore").oninput = (e) => {
       for (const row of modal.querySelectorAll("article"))

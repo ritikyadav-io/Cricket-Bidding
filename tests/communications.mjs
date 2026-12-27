@@ -42,6 +42,16 @@ try {
     (await send("read", { key: b.key })).chat.at(-1).message,
     "Good luck",
   );
+  const secret = crypto.randomUUID();
+  const invite = await send("huddle", { secret, name: "Supporter" });
+  assert.equal(invite.huddle.name, "Fan · Supporter");
+  const guest = await send("read");
+  assert.equal(guest.huddle.id, invite.huddle.id);
+  assert.ok(!JSON.stringify(guest).includes(secret));
+  assert.ok((await send("dismissCall", { secret: "wrong" })).error);
+  assert.ok((await send("huddle", { secret, name: "Other" })).error);
+  await send("dismissCall", { secret });
+  assert.equal((await send("read")).huddle, undefined);
   const offer = await send("video", {
     kind: "offer",
     key: a.key,
