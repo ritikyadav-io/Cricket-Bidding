@@ -128,7 +128,7 @@ function attendance() {
  <div class="row">${button("Edit regulars", "tab-Roster", "link")}${button("Share attendance", "roll", "link")}</div>`
      : '<p class="accessNote">Team admins can <a href="/?panel=1">sign in</a> to see their regulars. For a new group, add names below.</p>'
  }
- <button class="wide dark" data-live="lobby" ${players.length<2?"disabled":""}>Create live room · ${players.length} players</button>
+ <button class="wide dark" data-live="lobby" ${players.length < 2 ? "disabled" : ""}>Create live room · ${players.length} players</button>
  <p>Admin shares two links. Captains toss in the room. Odd player counts allow one common player.</p>
  ${controls}</div>
  ${footer(size() + " a side" + (odd ? " + 1 shared" : ""), "next", "One phone · Toss", players.length < 2 || (odd && !shared))}`;
@@ -448,7 +448,8 @@ document.onclick = async (e) => {
       );
     case "ended":
       state.phase = "finished";
-      render();return actions("result");
+      render();
+      return actions("result");
     case "reset":
       return show(
         "Start over?",
@@ -494,5 +495,10 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
       () => location.reload(),
       { once: true },
     );
-  navigator.serviceWorker.register("./sw.js");
+  navigator.serviceWorker.register("./sw.js").catch(() => {
+    const help = document.getElementById("installHelp");
+    if (help)
+      help.textContent =
+        "Online mode · Offline storage is unavailable in this browser.";
+  });
 }

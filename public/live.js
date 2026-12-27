@@ -148,6 +148,53 @@ function notice(msg) {
   clearTimeout(notice.timer);
   notice.timer = setTimeout(() => (el.hidden = true), 4000);
 }
+// Same-origin form navigation supports mobile browsers where background requests fail.
+// Data stays in the POST body. No invite or session credentials go into a URL.
+function requestPage(payload) {
+  return new Promise((resolve, reject) => {
+    const frame = document.createElement("iframe"),
+      form = document.createElement("form"),
+      input = document.createElement("input");
+    frame.name =
+      "match-" + crypto.getRandomValues(new Uint32Array(3)).join("-");
+    frame.hidden = form.hidden = true;
+    frame.title = "Match connection";
+    form.method = "post";
+    form.action = "/match-page";
+    form.target = frame.name;
+    input.type = "hidden";
+    input.name = "payload";
+    input.value = payload;
+    form.append(input);
+    const deadline = setTimeout(() => finish(), 8500);
+    function finish(value) {
+      clearTimeout(deadline);
+      frame.onload = null;
+      frame.remove();
+      form.remove();
+      if (value && typeof value === "object") resolve(value);
+      else
+        reject(
+          Error("Live updates are unavailable. Reconnect to sync your match."),
+        );
+    }
+    frame.onload = () => {
+      try {
+        const doc = frame.contentDocument;
+        if (doc?.URL === "about:blank") return;
+        finish(JSON.parse(doc.getElementById("matchData").textContent));
+      } catch {
+        finish();
+      }
+    };
+    try {
+      document.body.append(frame, form);
+      form.submit();
+    } catch {
+      finish();
+    }
+  });
+}
 async function request(action, fields = {}) {
   const safe = ["panel", "read", "planRead", "planList"].includes(action);
   const retryable =
@@ -176,6 +223,11 @@ async function request(action, fields = {}) {
     ...(typeof manage !== "undefined" && manage ? { manage: true } : {}),
     ...fields,
   });
+  if (request.usePageUntil > Date.now()) {
+    const pageData = await requestPage(payload);
+    if (pageData.error) throw Error(pageData.error);
+    return pageData;
+  }
   const ctrl = new AbortController(),
     deadline = setTimeout(() => ctrl.abort(), 8500);
   let data;
@@ -199,30 +251,41 @@ async function request(action, fields = {}) {
       throw Error(
         "Could not confirm this change. Check for updates before retrying.",
       );
-    data = await new Promise((resolve, reject) => {
-      const x = new XMLHttpRequest();
-      x.open("POST", "/match-sync");
-      x.timeout = 9000;
-      x.setRequestHeader("Content-Type", "application/json");
-      x.responseType = "json";
-      x.onload = () =>
-        x.response
-          ? resolve(x.response)
-          : reject(
-              Error("Server returned HTTP " + x.status + ". Reload and retry."),
-            );
-      x.onerror = () =>
-        reject(
-          Error(
-            navigator.onLine === false
-              ? "Offline. Reconnect to sync."
-              : "Both connection attempts failed. Check browser network permissions or try another connection.",
-          ),
-        );
-      x.ontimeout = () =>
-        reject(Error("Connection timed out. Retry when your signal improves."));
-      x.send(payload);
-    });
+    try {
+      data = await new Promise((resolve, reject) => {
+        const x = new XMLHttpRequest();
+        x.open("POST", "/match-sync");
+        x.timeout = 9000;
+        x.setRequestHeader("Content-Type", "application/json");
+        x.responseType = "json";
+        x.onload = () =>
+          x.response
+            ? resolve(x.response)
+            : reject(
+                Error(
+                  "Server returned HTTP " + x.status + ". Reload and retry.",
+                ),
+              );
+        x.onerror = () =>
+          reject(
+            Error(
+              navigator.onLine === false
+                ? "Offline. Reconnect to sync."
+                : "Both connection attempts failed. Check browser network permissions or try another connection.",
+            ),
+          );
+        x.ontimeout = () =>
+          reject(
+            Error("Connection timed out. Retry when your signal improves."),
+          );
+        x.send(payload);
+      });
+    } catch (err) {
+      if (typeof requestPage !== "function" || navigator.onLine === false)
+        throw err;
+      data = await requestPage(payload);
+      request.usePageUntil = Date.now() + 120000;
+    }
   } finally {
     clearTimeout(deadline);
   }

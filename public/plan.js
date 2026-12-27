@@ -39,29 +39,44 @@ async function showSchedule(
   id = planHash || sessionStorage.getItem("recentPlan"),
 ) {
   page = "Plan";
+  const attempt = (showSchedule.attempt = (showSchedule.attempt || 0) + 1);
+  showSchedule.pending = id || null;
+  showSchedule.failed = false;
   scrollTo(0, 0);
   main.innerHTML = '<div class="skeleton">Checking the schedule…</div>';
   try {
     if (id) {
       const data = await request("planRead", { id, token: tokenFor(id) });
-      if (page !== "Plan") return;
+      if (page !== "Plan" || attempt !== showSchedule.attempt) return;
       eventPlan = data;
       sessionStorage.recentPlan = data.id;
     } else {
       const data = await request("planList");
-      if (page !== "Plan") return;
+      if (page !== "Plan" || attempt !== showSchedule.attempt) return;
       schedule = data;
       eventPlan = null;
     }
     render();
   } catch (e) {
-    if (page === "Plan")
+    if (page !== "Plan" || attempt !== showSchedule.attempt) return;
+    showSchedule.failed = true;
+    if (!id) {
+      eventPlan = null;
+      schedule = { role: -1, plans: [] };
+      render();
+      main.insertAdjacentHTML(
+        "beforeend",
+        '<p role="status">Live schedule unavailable. Reconnect to check bookings.</p>' +
+          planBtn("Refresh schedule", "refresh", "dark"),
+      );
+    } else {
       main.innerHTML =
-        "<h1>Match planner</h1><button data-weather>Weather</button><p>" +
+        "<h1>Match invitation</h1><p>" +
         esc(e.message) +
         "</p>" +
         planBtn("Try again", "refresh", "dark") +
         planBtn("Schedule", "list");
+    }
   }
 }
 function planView() {
@@ -202,7 +217,10 @@ document.addEventListener("click", async (e) => {
   try {
     if (cmd === "dismiss") return modal.close();
     if (cmd === "list") return showSchedule(null);
-    if (cmd === "refresh") return showSchedule(p?.id || null);
+    if (cmd === "refresh")
+      return showSchedule(
+        showSchedule.failed ? showSchedule.pending : p?.id || null,
+      );
     if (cmd === "visit") {
       const id =
         arg ||
@@ -303,7 +321,7 @@ document.addEventListener("click", async (e) => {
     btn.disabled = true;
     const result = await request(action, fields);
     modal.close();
-    if (page !== "Plan") return;
+    if (page !== "Plan" || attempt !== showSchedule.attempt) return;
     eventPlan = result;
     sessionStorage.recentPlan = result.id;
     render();
@@ -364,3 +382,8 @@ setInterval(async () => {
     checkingPlan = false;
   }
 }, 15000);
+
+window.addEventListener("online", () => {
+  if (!watching && page === "Plan" && showSchedule.failed)
+    showSchedule(showSchedule.pending);
+});

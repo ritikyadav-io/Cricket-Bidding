@@ -44,16 +44,63 @@ export default {
         );
       }
     }
-    if (path === "/api/room" || path === "/match-sync") {
+    const documentMode = path === "/match-page";
+    if (documentMode || path === "/api/room" || path === "/match-sync") {
+      const reply = (value, status = 200) => {
+        const headers = {
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Cross-Origin-Resource-Policy": "same-origin",
+        };
+        if (!documentMode) return Response.json(value, { status, headers });
+        const safe = JSON.stringify(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+        return new Response(
+          '<!doctype html><meta charset="utf-8"><pre id="matchData">' +
+            safe +
+            "</pre>",
+          {
+            status,
+            headers: {
+              ...headers,
+              "Content-Type": "text/html; charset=utf-8",
+              "Content-Security-Policy":
+                "default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+              "X-Frame-Options": "SAMEORIGIN",
+            },
+          },
+        );
+      };
+      if (documentMode) {
+        const origin = req.headers.get("Origin");
+        const sameSite = req.headers.get("Sec-Fetch-Site") === "same-origin";
+        if (
+          origin !== new URL(req.url).origin &&
+          !(sameSite && (!origin || origin === "null"))
+        )
+          return new Response(null, { status: 403 });
+      }
       try {
         if (
           req.method !== "POST" ||
-          !req.headers.get("content-type")?.startsWith("application/json")
+          !req.headers
+            .get("content-type")
+            ?.startsWith(
+              documentMode
+                ? "application/x-www-form-urlencoded"
+                : "application/json",
+            )
         )
           throw Object.assign(Error("Invalid request"), {
             publicMessage: true,
           });
-        const raw = await req.text();
+        const body = await req.text();
+        const raw = documentMode
+          ? new URLSearchParams(body).get("payload")
+          : body;
+        if (!raw) return reply({ error: "Empty request." }, 400);
         if (raw.length > 100000)
           throw Object.assign(Error("Limit reached"), { publicMessage: true });
         let m;
@@ -72,17 +119,15 @@ export default {
               ? await dashboard(m, env, actor)
               : await room(m, env.DB, actor);
         if (result.id && result.version && m.action !== "read") publish(result);
-        return Response.json(result, {
-          headers: { "Cache-Control": "no-store" },
-        });
+        return reply(result);
       } catch (e) {
-        return Response.json(
+        return reply(
           {
             error: e?.publicMessage
               ? e.message
               : "Service temporarily unavailable. Please retry.",
           },
-          { status: e?.publicMessage ? 400 : 503 },
+          e?.publicMessage ? 400 : 503,
         );
       }
     }

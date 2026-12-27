@@ -1,4 +1,4 @@
-const key = "prime-v24";
+const key = "prime-v26";
 self.oninstall = (e) =>
   e.waitUntil(
     caches
@@ -29,12 +29,18 @@ self.oninstall = (e) =>
         ]),
       ),
   );
-self.onfetch = (e) =>
-  e.request.method === "GET" &&
-  new URL(e.request.url).origin === self.location.origin &&
-  !/^\/(signin-with-chatgpt|signout-with-chatgpt|callback|api)(\/|$)/.test(
-    new URL(e.request.url).pathname,
-  ) &&
+// Returning false from an onfetch property cancels the request. Only handle
+// static app files. API calls, sign-in and form submissions go to the network.
+self.addEventListener("fetch", (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (
+    !/^\/(?:|index\.html|404\.html|[a-z0-9-]+\.(?:js|css|ttf|woff2|png|webmanifest))$/i.test(
+      url.pathname,
+    )
+  )
+    return;
+  if (url.pathname === "/sw.js") return;
   e.respondWith(
     caches
       .open(key)
@@ -70,6 +76,7 @@ self.onfetch = (e) =>
         }
       }),
   );
+});
 self.onactivate = (e) =>
   e.waitUntil(
     Promise.all([

@@ -88,8 +88,8 @@ async function loadPanel(data) {
     main.innerHTML =
       adminLogin(false) +
       "<p>" +
-      esc(err.message) +
-      '</p><a class="access" target="_top" href="https://prime-duel-cricket-726.lustrousbegonia8.chatgpt.site/?panel=1">Open hosted admin</a>' +
+      "Couldn’t check your account. Reconnect and retry." +
+      "</p>" +
       adminButton("Retry", "refresh");
   }
 }
