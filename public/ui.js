@@ -1,9 +1,16 @@
+if("scrollRestoration" in history)history.scrollRestoration="manual";
 const intro=document.getElementById("intro");
 document.body.classList.add("introducing");
 const launchElements=[...document.querySelectorAll("header,main,aside,footer,#live")];
 launchElements.forEach(el=>el.inert=true);
+const portrait=intro.querySelector("img");
+if(!portrait.naturalWidth)portrait.onerror=()=>{
+  portrait.onerror=null;
+  portrait.src="/rivals.webp?retry=1";
+};
 setTimeout(()=>{
   intro.remove();
+  scrollTo(0,0);
   launchElements.forEach(el=>el.inert=false);
   document.body.classList.remove("introducing");
 },7000);
@@ -103,6 +110,8 @@ window.addEventListener("appinstalled", () => {
 function offerInstall() {
   if (
     installButton.hidden ||
+    scrollY>0 ||
+    document.body.classList.contains("onScores") ||
     document.hidden ||
     location.hash ||
     location.search ||
@@ -126,7 +135,7 @@ document.addEventListener("click", e=>{
   const action=e.target.closest("[data-action]")?.dataset.action;
   const dest=e.target.closest("#panelLink")?"Admin":action?.startsWith("tab-")?action.slice(4):null;
   if(!dest||dest===page)return;
-  history.replaceState({tab:page},"");
+  history.replaceState({...history.state,tab:page},"");
   history.pushState({tab:dest},"");
 },true);
 window.addEventListener("popstate",e=>{
@@ -134,6 +143,7 @@ window.addEventListener("popstate",e=>{
   document.querySelectorAll("dialog[open]").forEach(d=>d.close());
   menuOpen(false);
   scrollTo(0,0);
+  if(e.state.attendance && state.stage>0) pauseGame();
   if(e.state.tab==="Admin")return loadPanel();
   if(e.state.tab==="Plan")return showSchedule();
   page=e.state.tab;

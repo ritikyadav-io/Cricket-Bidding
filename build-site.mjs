@@ -13,7 +13,12 @@ const files = {};
 for (const f of readdirSync("public")) {
   const type = types[f.split(".").pop()];
   if (!type) continue;
-  const bytes = readFileSync("public/" + f);
+  let bytes = readFileSync("public/" + f);
+  if(f==="index.html"){
+    const portrait=readFileSync("public/launch.jpg").toString("base64");
+    bytes=Buffer.from(bytes.toString().replace(/<link rel="preload" href="rivals.webp"[^>]*>/,"")
+      .replace('src="rivals.webp"', 'src="data:image/jpeg;base64,'+portrait+'"'));
+  }
   if (
     f === "regulars.js" &&
     !/^window.initialRegulars = \[\];\s*$/.test(bytes.toString())

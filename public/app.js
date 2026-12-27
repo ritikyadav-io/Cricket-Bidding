@@ -30,6 +30,25 @@ if (
   }
   state.rosterLoaded = "squad20";
 }
+let pausedGame;
+function pauseGame(){
+  pausedGame=JSON.parse(JSON.stringify(state));
+  try {localStorage.primePaused=JSON.stringify(pausedGame)} catch {}
+  state={...newDay(),players:state.players,shared:state.shared};
+}
+function forgetPause(){
+  pausedGame=null;
+  try{localStorage.removeItem("primePaused")}catch{}
+}
+function gameRoute(){
+  history.replaceState({tab:"Play",attendance:true},"");
+  history.pushState({tab:"Play",game:true},"");
+}
+try{
+  const saved=JSON.parse(localStorage.primePaused||"null");
+  if(saved?.stage>0 && validBackup(saved))pausedGame=saved;
+}catch{}
+if(state.stage>0&&!location.hash&&!new URLSearchParams(location.search).has("returnRoom"))pauseGame();
 const esc = (value) =>
   String(value)
     .replaceAll("&", "&amp;")
@@ -96,7 +115,7 @@ function attendance() {
   const count = regulars.length,
     previous = state.previous?.some((p) => regulars.includes(p));
   const controls = `<form><input maxlength="30000" aria-label="Player names" placeholder="New player" required><button class="dark">+ Add player</button></form>
- <div class="quick"><button data-weather class="link">Weather</button><button data-scores class="link">Live scores</button>${button("Import list", "excel", "link")}${button("Paste names", "paste", "link")}${previous ? button("Last lineup", "last", "link") : ""}</div>`;
+ <div class="quick">${pausedGame||state.players.length?button("Restart","reset","link startOver"):""}<button data-weather class="link">Weather</button><button data-scores class="link">Live scores</button>${button("Import list", "excel", "link")}${button("Paste names", "paste", "link")}${previous ? button("Last lineup", "last", "link") : ""}</div>`;
   const rows = regulars
     .map((p, i) => {
       const present = selected.has(p);
@@ -107,6 +126,7 @@ function attendance() {
     .join("");
   return `<div class="attendance">
  <div class="row"><h1>Who's playing?</h1><span class="count">${players.length + 2} in</span></div>
+ ${pausedGame ? '<div class="savedRound"><span>Saved · '+["","Toss","Draft","Squads"][pausedGame.stage]+'</span>'+button("Resume","resumeGame","link")+'</div>':""}
  <p>Dariya and Mishra are in. Tap a name to add or remove it.</p>
  ${
    count
@@ -156,7 +176,7 @@ function toss() {
   ${grid(["Heads", "Tails"].map((v, j) => button(v, "call-" + j, state.call === j ? "dark" : "")).join(""))}
   <label>Pick order<select><option>Classic · A B A B</option><option ${state.snake ? "selected" : ""}>Snake · A B B A</option></select></label>
   <button class="wide remote" data-live="lobby">Create live room →</button>
-  ${button("← Edit attendance", "back", "link")}` +
+` +
     footer(size() + " a side", "flip", "Flip · 1 phone", state.call == null)
   );
 }
@@ -255,6 +275,8 @@ function render() {
     jersey(0) +
     jersey(1) +
     '<div class="vs">VS</div></div>' +
+    (state.stage ? '<div class="roundNav">'+button("← Players","playersHome","link")+button("Restart","reset","link")+'</div>' :
+      "") +
     [
       attendance,
       toss,
@@ -263,7 +285,6 @@ function render() {
         draft(true) +
         button("Download poster", "poster", "link") +
         button("Play again with these players", "again", "link") +
-        button("New day", "reset", "link") +
         footer(size() + " a side", "share", "Share squads"),
     ][state.stage]();
 }
@@ -396,13 +417,32 @@ document.onclick = async (e) => {
       state.players.splice(i, 1);
       state.shared = "";
       break;
+    case "playersHome":
+      pauseGame();
+      attendanceFilter="all";
+      scrollTo(0,0);
+      break;
+    case "resumeGame":
+      if(!pausedGame)return;
+      if(!pausedGame.players.every(n=>state.regulars.includes(n)))return show("Roster changed","Restore missing players or start a new toss.");
+      state={...pausedGame,regulars:state.regulars,roles:state.roles,history:state.history};
+      forgetPause();
+      gameRoute();
+      scrollTo(0,0);
+      break;
     case "next":
+      if(!state.stage && pausedGame)return show("Start a new toss?","This replaces the saved game. Your roster and match history stay saved.","newToss","Start toss");
+      if(!state.stage)gameRoute();
       state.stage++;
+      scrollTo(0,0);
+      break;
+    case "newToss":
+      forgetPause();
+      gameRoute();
+      state.stage=1;
       scrollTo(0, 0);
       break;
-    case "back":
-      state.stage--;
-      break;
+
     case "call":
       state.call = Number(i);
       break;
@@ -461,6 +501,8 @@ document.onclick = async (e) => {
         "Start over",
       );
     case "clear":
+      forgetPause();
+      scrollTo(0,0);
       attendanceFilter = "all";
       state = newDay();
       page = "Play";

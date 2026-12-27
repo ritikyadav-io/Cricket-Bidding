@@ -57,10 +57,10 @@ with sync_playwright() as w, TemporaryDirectory() as temp:
     assert p.locator('article:visible').count()==1
     c('none');c('all');c('toggle-6')
     c('edit-2');p.select_option('#role',index=1);c('save-2')
-    c('tab-Play');c('next');c('back');c('next')
+    c('tab-Play');c('next');c('playersHome');c('resumeGame')
     p.select_option('main select:not(#caller)',index=1)
     c('call-1');inspect('toss');c('flip');inspect('winner')
-    winner=p.inner_text('h1');p.reload();assert winner==p.inner_text('h1')
+    winner=p.inner_text('h1');p.reload();p.wait_for_selector('#intro',state='detached',timeout=15000);assert p.is_visible('.attendance');c('resumeGame');assert winner==p.inner_text('h1')
     c('next');inspect('draft')
     p.click('main .grid button em');c('close')
     c('pick-0');c('confirm-0');c('undo')

@@ -92,4 +92,4 @@ Join voice starts muted. Up to six people with the room link may join the audio 
 
 Run python tests/full-draft.py with Playwright and Chromium installed to exercise a full 20-player draft with an isolated SQLite database, four simulated roles, and synthetic microphone input. Set CHECK_RTC=1 to additionally require a direct peer connection and audio playback. The test never writes to the hosted site. Run python tests/hosted.py for read-only checks on the published app.
 
-The public splash uses a generic background. Private portraits and the match-day roster are excluded. To customize your own deployment, replace public/rivals.webp with a portrait-format image and configure the roster privately.
+The public splash uses a generic background. Private portraits and the match-day roster are excluded. To customize your own deployment, replace public/rivals.webp and public/launch.jpg with matching portrait-format images and configure the roster privately.
