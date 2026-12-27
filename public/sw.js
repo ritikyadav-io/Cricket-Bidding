@@ -1,4 +1,4 @@
-const key = "prime-v16";
+const key = "prime-v17";
 self.oninstall = (e) =>
   e.waitUntil(
     caches
@@ -13,6 +13,7 @@ self.oninstall = (e) =>
           "live.js",
           "kit.js",
           "admin.js",
+          "plan.js",
           "ui.js",
           "features.js",
           "dm.woff2",

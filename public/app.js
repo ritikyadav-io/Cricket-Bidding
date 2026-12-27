@@ -235,6 +235,7 @@ function render() {
       Roster: roster,
       Rivalry: rivalry,
       Admin: adminPanel,
+      Plan: planView,
       Kit: supplies,
       Data: dataPage,
     }[page]();
@@ -334,7 +335,12 @@ document.onsubmit = (e) => {
   if (!modal.open) $("main form input")?.focus();
 };
 document.onchange = (e) => {
-  if (modal.contains(e.target) || e.target.id === "itemSearch") return;
+  if (
+    page === "Plan" ||
+    modal.contains(e.target) ||
+    e.target.id === "itemSearch"
+  )
+    return;
   if (e.target.tagName !== "SELECT") return;
   if (state.stage === 0) state.shared = state.players[e.target.value] || "";
   else if (e.target.id === "caller") state.caller = e.target.selectedIndex;

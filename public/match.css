@@ -507,3 +507,58 @@ aside button {
     padding-inline: 4px;
   }
 }
+aside button {
+  font-size: 12px;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 10px 0;
+}
+.choices button {
+  font-size: 14px;
+  padding: 8px;
+}
+.choices button:first-child {
+  background: #15493f;
+  color: white;
+}
+.booking {
+  background: #e3eee7;
+  color: #135240;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 13px;
+}
+.member b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+main details {
+  background: white;
+  padding: 4px 12px;
+  margin: 6px 0;
+  border-radius: 10px;
+}
+main summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+#planError {
+  color: #94262c;
+}
+#action input[type="time"],
+#action input[type="date"] {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 3px;
+}
+@media (max-width: 365px) {
+  aside button {
+    font-size: 11px;
+  }
+  aside {
+    padding-inline: 2px;
+  }
+}

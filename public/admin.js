@@ -47,6 +47,7 @@ function adminPanel() {
   return `<div class="pitch panel${role}"><small>${owner ? "League controls" : "Captain dashboard"}</small>
  <h1>${label}</h1><p>${owner ? "Manage both squads and correct official scores." : "Only you can pick for " + team + "."}</p>
  <div class="metrics">${metrics.map(([k, v]) => "<div><b>" + v + "</b>" + k + "</div>").join("")}</div></div>
+ <div class="matchCard"><b>${["Venue manager", "Attendance manager", "Match director"][role]}</b><p>${["Update the venue, time, fees and booking status.", "Manage capacity, replies and the waiting list.", "Create or cancel match days and manage every setting."][role]}</p>${button("Match planner", "tab-Plan", "dark wide")}</div>
  <div class="row"><b>Live rooms · ${liveRooms.length}</b>${adminButton("Refresh", "refresh")}</div>
  ${
    liveRooms
@@ -166,6 +167,7 @@ if (
   !watching &&
   !new URLSearchParams(location.search).has("panel") &&
   !hash.has("list") &&
+  !hash.has("plan") &&
   !hash.has("regulars") &&
   !["localhost", "127.0.0.1"].includes(location.hostname)
 ) {

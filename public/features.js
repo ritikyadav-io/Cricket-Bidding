@@ -15,7 +15,7 @@ const newDay = () => ({
   snake: state.snake,
 });
 function tabs() {
-  $("aside").innerHTML = ["Play", "Roster", "Kit", "Rivalry", "Data"]
+  $("aside").innerHTML = ["Play", "Plan", "Roster", "Kit", "Rivalry", "Data"]
     .map((t) =>
       button(
         { Roster: "Players", Rivalry: "Results" }[t] || t,
@@ -299,6 +299,7 @@ function actions(cmd, i) {
     case "shopping":
       return kitAction(cmd);
     case "tab":
+      if (i === "Plan") return showSchedule();
       page = i;
       scrollTo(0, 0);
       break;

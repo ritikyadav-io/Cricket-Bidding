@@ -23,7 +23,9 @@ for (const f of readdirSync("public")) {
 mkdirSync("dist/server", { recursive: true });
 writeFileSync(
   "dist/server/index.js",
-  readFileSync("access.mjs", "utf8") +
+  readFileSync("planner.mjs", "utf8") +
+    "\n" +
+    readFileSync("access.mjs", "utf8") +
     "\n" +
     readFileSync("rooms.mjs", "utf8") +
     "\nconst files=" +

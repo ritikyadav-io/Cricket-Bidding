@@ -10,6 +10,7 @@ document.addEventListener("keydown", (event) => {
 document.getElementById("skip").onclick = dismiss;
 if (
   location.hash.startsWith("#watch=") ||
+  location.hash.startsWith("#plan=") ||
   location.hash.startsWith("#regulars=") ||
   new URLSearchParams(location.search).has("panel") ||
   matchMedia("(prefers-reduced-motion: reduce)").matches

@@ -57,3 +57,11 @@ The roster allows 500 saved players, 48 UTF-16 code units per name and up to 99 
 Kit stores each device’s checklist and total locally. The default water count follows attendance until adjusted or packed. Auto water restores that behavior. The shopping list includes only unpacked quantities. Prices and delivery are handled entirely by the store. No retailer credentials, payment or checkout APIs are used.
 
 Regulars can be unlocked from a private list link. The published app carries an encrypted list. Only distribute the private link to people allowed to see every name. Public spectator links never include the roster key.
+
+## Plan a match
+
+The hosted **Plan** tab uses India Standard Time. Ritik schedules one match per date, manages all settings and can cancel or restore it. Dariya edits booking details, timings and costs. Mishra sets capacity, closes replies and manages the list. Both captains confirm their own availability.
+
+Use Share invite for the guest link. Everyone with that link can see the names, replies and venue. Guests can change their own reply in the original browser. Keep the invite within the group. The waitlist follows confirmation order and reserves two spots for captains. Only confirmed names transfer to a new draft. Booking labels are manually maintained and no payments or reservations are made.
+
+The hosted Worker needs planner.sql as the next migration. The standalone Node demo has no hosted identity provider or planner database. Run node tests/planner.mjs with Node 24 to check planning permissions and attendance changes against an in-memory SQLite database.
