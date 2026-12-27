@@ -1,3 +1,4 @@
+import {poster,embedPoster} from "./poster.mjs";
 import { WebSocketServer } from "ws";
 import {
   subscribe,
@@ -75,12 +76,21 @@ const server = createServer(async (req, res) => {
   try {
     if (!/^[\w.-]+$/.test(file) || !Object.hasOwn(types, file.split(".").pop()))
       throw Error();
-    const bytes =
+    if(file==="rivals.webp"){
+      const image=await poster();
+      res.writeHead(200,{"Content-Type":"image/webp","Cache-Control":"no-cache"});
+      return res.end(image);
+    }
+    let bytes =
       file === "regulars.js" && process.env.PUBLIC_LINEUP
         ? "window.initialRegulars=" +
           JSON.stringify(JSON.parse(process.env.PUBLIC_LINEUP)) +
           ";"
         : await readFile(new URL("./public/" + file, import.meta.url));
+    if(file==="index.html"){
+      try { bytes=embedPoster(bytes,await poster()); }
+      catch { console.warn("Using the browser poster URL. Set PRIME_POSTER for offline startup."); }
+    }
     res.writeHead(200, {
       "Content-Type": types[file.split(".").pop()],
       "Cache-Control": "no-cache",

@@ -1,3 +1,4 @@
+import {poster,embedPoster} from "./poster.mjs";
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from "node:fs";
 const types = {
   js: "text/javascript",
@@ -15,9 +16,9 @@ for (const f of readdirSync("public")) {
   if (!type) continue;
   let bytes = readFileSync("public/" + f);
   if(f==="index.html"){
-    const portrait=readFileSync("public/launch.jpg").toString("base64");
-    bytes=Buffer.from(bytes.toString().replace(/<link rel="preload" href="rivals.webp"[^>]*>/,"")
-      .replace('src="rivals.webp"', 'src="data:image/jpeg;base64,'+portrait+'"'));
+    const data=await poster();
+    files["/rivals.webp"]=["image/webp",data.toString("base64")];
+    bytes=Buffer.from(embedPoster(bytes,data));
   }
   if (
     f === "regulars.js" &&

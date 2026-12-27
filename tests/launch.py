@@ -11,7 +11,7 @@ with sync_playwright() as w:
     p.goto(url)
     def tap(key):p.locator('[data-action="'+key+'"]:visible').first.tap()
     p.wait_for_function("document.querySelector('#intro img')?.naturalWidth>0")
-    assert p.evaluate("document.querySelector('#intro img').src.startsWith('data:image/jpeg')")
+    assert p.locator("#intro img").evaluate("el=>el.src.startsWith('data:image/') && el.naturalWidth>=900 && el.naturalHeight>=1500")
     p.screenshot(path="/tmp/launch41.png")
     p.wait_for_selector("#intro",state="detached",timeout=12000)
     expect(p.locator(".attendance")).to_be_visible()

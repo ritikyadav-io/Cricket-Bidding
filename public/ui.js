@@ -6,7 +6,7 @@ launchElements.forEach(el=>el.inert=true);
 const portrait=intro.querySelector("img");
 if(!portrait.naturalWidth)portrait.onerror=()=>{
   portrait.onerror=null;
-  portrait.src="/rivals.webp?retry=1";
+  portrait.src=new URL("rivals.webp",document.baseURI).href;
 };
 setTimeout(()=>{
   intro.remove();

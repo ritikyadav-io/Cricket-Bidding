@@ -1,4 +1,12 @@
-const key = "prime-v41";
+const key = "prime-v43";
+const art = "https://prime-duel-cricket-726.lustrousbegonia8.chatgpt.site/rivals.webp";
+self.addEventListener("install", event => {
+  event.waitUntil((async()=>{
+    const cache=await caches.open(key);
+    const response=await fetch(art,{mode:"no-cors",credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(6000)});
+    if(response.ok||response.type==="opaque")await cache.put(art,response);
+  })().catch(()=>{}));
+});
 self.oninstall = (e) =>
   e.waitUntil(
     caches
@@ -22,7 +30,6 @@ self.oninstall = (e) =>
           "ui.js",
           "features.js",
           "cup.js",
-          "rivals.webp",
           "dm.woff2",
           "regulars.js",
           "sport.ttf",
@@ -37,6 +44,16 @@ self.oninstall = (e) =>
 // static app files. API calls, sign-in and form submissions go to the network.
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
+  if (e.request.method==="GET" && url.href===art) {
+    e.respondWith(caches.open(key).then(async cache=>{
+      const hit=await cache.match(e.request);
+      if(hit)return hit;
+      const response=await fetch(e.request);
+      if(response.ok||response.type==="opaque")await cache.put(e.request,response.clone()).catch(()=>{});
+      return response;
+    }));
+    return;
+  }
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
   if (/^\/(?:api\/|signin-with-chatgpt|signout-with-chatgpt|match-page|match-sync|push\/)/.test(url.pathname)) return;
   if (
