@@ -9,3 +9,4 @@ __pycache__/
 players.json
 Prime-backup*.json
 /regulars.js
+/dist/

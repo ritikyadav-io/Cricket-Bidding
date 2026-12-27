@@ -4,7 +4,7 @@ export default {
     if (path === "/regulars.js" && env.PUBLIC_LINEUP)
       return new Response(
         "window.initialRegulars=" +
-          JSON.stringify(JSON.parse(env.PUBLIC_LINEUP)) +
+          JSON.stringify(await sharedDefaults(env)) +
           ";",
         {
           headers: {
@@ -13,6 +13,8 @@ export default {
           },
         },
       );
+    if(path==="/api/sport")return sportFeed(env);
+    if(path==="/api/push-config")return Response.json(await pushConfig(env));
     if (path === "/api/weather") return conditions(req.url);
     if (path.startsWith("/api/league/")) return leagueFeed(path.slice(12));
     if (path === "/api/scores") return scores();
@@ -111,7 +113,12 @@ export default {
         }
         if (!m || typeof m.action !== "string")
           return Response.json({ error: "Choose an action." }, { status: 400 });
-        const actor = identity(req, env);
+        const actor = await ownerAction(m,env,identity(req,env));
+        if (m.action==="ownerLogin" || m.action==="ownerLogout") return reply(actor);
+        delete m.ownerSession;
+        if(m.action==="joinConference")return reply(await conference(m,env,actor));
+        if(m.action==="coach")return reply(await coach(env));
+        if(m.action==="notifySquad")return reply(await notifySquad(env,actor,new URL(req.url).origin));
         const result =
           typeof m.action === "string" && m.action.startsWith("plan")
             ? await plan(m, env.DB, actor)

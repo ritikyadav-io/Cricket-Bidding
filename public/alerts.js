@@ -6,10 +6,7 @@
   main.before(home);
   const control = (op, label) =>
     '<button type="button" data-social="' + op + '">' + label + "</button>";
-  const join = (h) =>
-    '<a class="access" rel="noopener noreferrer" target="_blank" href="https://meet.jit.si/PrimeDraft' +
-    encodeURIComponent(h.id) +
-    '">Join on Jitsi ↗</a>';
+  const join = h => watching ? '<button class="dark" data-meeting="'+esc(h.id)+'">Join call</button><details><summary>Connection trouble?</summary><p>Everyone should open the same backup meeting. Jitsi may ask the host to sign in.</p><a class="access" target="_blank" rel="noopener noreferrer" href="https://meet.jit.si/PrimeDraft'+encodeURIComponent(h.id)+'">Open backup meeting ↗</a></details>' : "";
   const heading = (h) =>
     "<b>" + esc(h.name) + "</b> invited you to a video call";
   function settings() {
@@ -21,10 +18,11 @@
           ? "Turn off device alerts"
           : "Allow device alerts",
       ) +
-      control("forget", "Forget recent room") +
-      "<p>Camera and microphone access is requested only when you choose a call. Jitsi and shopping sites use their own permissions and cookies.</p>" +
+      '<button hidden data-push="subscribe">Manage match reminders</button>' + control("forget", "Forget recent room") +
+      "<p>Camera and microphone access is requested only when you choose a call. LiveKit and shopping sites use their own permissions and cookies.</p>" +
       control("close", "Done");
     modal.showModal();
+    window.pushOptions?.();
   }
   document.getElementById("menu").addEventListener("click", () => {
     if (!drawer.open) return;
@@ -72,6 +70,7 @@
     localStorage.recentDraft = r.id;
     home.hidden = true;
     observe(r);
+    window.callCheck?.(r);
     const box = $("#groupCall"),
       h = r.huddle;
     if (!box || box.dataset.mark === (h?.id || "empty")) return;
@@ -91,7 +90,7 @@
           "</div>"
         : control("start", "Group video call")) +
       control("settings", "Alerts & privacy") +
-      "<button data-scores>Scores</button>";
+      "<button data-cup='open'>Pocket Cup</button><button data-scores>Scores</button>";
   };
   async function poll() {
     const id = localStorage.recentDraft;
@@ -166,7 +165,7 @@
     }
     if (op === "start") {
       modal.innerHTML =
-        '<h1>Invite room</h1><p>Everyone with the room link can join this group call. Your invitation lasts 30 minutes. Open Jitsi after sending to start the meeting. The host may need to sign in there.</p><label>Display name<input id="alias" maxlength="22" placeholder="Your name"></label>' +
+        '<h1>Invite room</h1><p>Everyone with the room link can join this group call. Your invitation lasts 30 minutes. Tap Join call after sending. You start muted with your camera off.</p><label>Display name<input id="alias" maxlength="22" placeholder="Your name"></label>' +
         control("invite", "Send invitation") +
         control("close", "Cancel");
       $("#alias").value = localStorage.chatAlias || "";

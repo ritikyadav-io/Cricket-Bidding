@@ -52,7 +52,16 @@ for (const [names, common] of [
   assert.equal(next.phase, "locked");
   assert.equal(next.shared, names.length % 2 ? names.at(-1) : "");
   await assert.rejects(call(0, "pick", { player: names[0], index: 0 }));
+  const undo={index:next.picks.length,player:next.picks.at(-1).player};
+  await assert.rejects(call(3,"rollback",undo));
+  await assert.rejects(call(0,"rollback",undo));
+  const back=await call(2,"rollback",undo);
+  assert.equal(back.picks.length,undo.index-1);
+  assert.equal(back.shared,common?names.at(-1):"");
+  await assert.rejects(call(2,"rollback",undo));
+  await call(back.turn,"pick",{player:undo.player,index:back.picks.length});
   await call(2, "startMatch");
+  await assert.rejects(call(2,"rollback",undo));
   await call(1, "finishMatch");
   const outcome = { winner: "Prime Mishra", start: "06:00", end: "09:00" };
   await assert.rejects(call(3, "finish", outcome));

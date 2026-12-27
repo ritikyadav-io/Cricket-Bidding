@@ -317,6 +317,7 @@ document.addEventListener("click", async (e) => {
         return;
       action = "planCancel";
     } else return;
+    const attempt = showSchedule.attempt;
     planBusy = true;
     btn.disabled = true;
     const result = await request(action, fields);

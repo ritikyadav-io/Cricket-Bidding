@@ -15,6 +15,7 @@ const types = {
   html: "text/html",
   css: "text/css",
   png: "image/png",
+  webp: "image/webp",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   woff2: "font/woff2",
   ttf: "font/ttf",

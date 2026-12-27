@@ -8,6 +8,7 @@
     />
     <meta name="theme-color" content="#121a30" />
     <title>Prime Draft • Cricket</title>
+    <link rel="preload" href="rivals.webp" as="image" fetchpriority="high" />
     <link rel="manifest" href="app.webmanifest" />
     <link rel="apple-touch-icon" href="192.png" />
     <link rel="icon" href="192.png" />
@@ -16,9 +17,12 @@
     <script defer src="ui.js"></script>
     <script defer src="regulars.js"></script>
     <script defer src="features.js"></script>
+    <script defer src="cup.js"></script>
     <script defer src="app.js"></script>
     <script defer src="live.js"></script>
     <script defer src="connect.js"></script>
+    <script defer src="voice.js"></script>
+    <script defer src="services.js"></script>
     <script defer src="alerts.js"></script>
     <script defer src="weather.js"></script>
     <script defer src="kit.js"></script>
@@ -26,14 +30,10 @@
 <script defer src="plan.js"></script>
   </head>
   <body>
-    <div id="intro" aria-label="Prime Draft match day">
+    <div id="intro" aria-label="Prime Dariya vs Prime Mishra">
+      <img src="rivals.webp" alt="Dariya on the left and Mishra holding his phone on the right" fetchpriority="high">
       <strong>PRIME DRAFT</strong>
-      <div class="rivals">
-        <span>PRIME DARIYA</span
-        ><i><img src="192.png" width="70" height="70" alt="" />VS</i
-        ><span>PRIME MISHRA</span>
-      </div>
-      <button id="skip">Skip intro →</button>
+      <div class="duel"><b><small>PRIME </small>DARIYA</b><i>VS</i><b><small>PRIME </small>MISHRA</b></div>
     </div>
     <header>
       <div>
@@ -56,7 +56,7 @@
       Offline · Drafts still save on this device
     </div>
     <div hidden id="saveError" role="alert">
-      Changes aren’t saving. Download a backup from Data before leaving.
+      Changes aren’t saving. Save a backup from the menu before leaving.
     </div>
     <aside aria-label="Sections"></aside>
     <div id="notice" role="status" hidden></div>

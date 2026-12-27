@@ -1,4 +1,4 @@
-const key = "prime-v26";
+const key = "prime-v40";
 self.oninstall = (e) =>
   e.waitUntil(
     caches
@@ -12,13 +12,17 @@ self.oninstall = (e) =>
           "match.css",
           "live.js",
           "connect.js",
+          "voice.js",
           "alerts.js",
+          "services.js",
           "weather.js",
           "kit.js",
           "admin.js",
           "plan.js",
           "ui.js",
           "features.js",
+          "cup.js",
+          "rivals.webp",
           "dm.woff2",
           "regulars.js",
           "sport.ttf",
@@ -34,13 +38,15 @@ self.oninstall = (e) =>
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (/^\/(?:api\/|signin-with-chatgpt|signout-with-chatgpt|match-page|match-sync|push\/)/.test(url.pathname)) return;
   if (
-    !/^\/(?:|index\.html|404\.html|[a-z0-9-]+\.(?:js|css|ttf|woff2|png|webmanifest))$/i.test(
+    e.request.mode !== "navigate" &&
+    !/^\/(?:|index\.html|404\.html|[a-z0-9-]+\.(?:js|css|ttf|woff2|png|webp|webmanifest))$/i.test(
       url.pathname,
     )
   )
     return;
-  if (url.pathname === "/sw.js") return;
+  if (["/sw.js","/push-worker.js"].includes(url.pathname)) return;
   e.respondWith(
     caches
       .open(key)

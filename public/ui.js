@@ -1,22 +1,12 @@
-const intro = document.getElementById("intro");
-const dismiss = () => {
-  intro.remove();
-  document.body.classList.remove("introducing");
-};
+const intro=document.getElementById("intro");
 document.body.classList.add("introducing");
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") dismiss();
-});
-document.getElementById("skip").onclick = dismiss;
-if (
-  location.hash.startsWith("#watch=") ||
-  location.hash.startsWith("#plan=") ||
-  location.hash.startsWith("#regulars=") ||
-  new URLSearchParams(location.search).has("panel") ||
-  matchMedia("(prefers-reduced-motion: reduce)").matches
-)
-  dismiss();
-else setTimeout(dismiss, 5000);
+const launchElements=[...document.querySelectorAll("header,main,aside,footer,#live")];
+launchElements.forEach(el=>el.inert=true);
+setTimeout(()=>{
+  intro.remove();
+  launchElements.forEach(el=>el.inert=false);
+  document.body.classList.remove("introducing");
+},7000);
 const menuButton = document.getElementById("menu");
 const drawer = document.getElementById("drawer");
 const installer = document.getElementById("installer");
@@ -39,6 +29,11 @@ function menuOpen(open) {
     link.onclick = () => menuOpen(false);
     drawer.append(link);
   }
+  const backupButton = document.createElement("button");
+  backupButton.dataset.action = "tab-Data";
+  backupButton.textContent = "Backup & restore";
+  backupButton.onclick = () => menuOpen(false);
+  drawer.append(backupButton);
   const scoresButton = document.createElement("button");
   scoresButton.dataset.scores = "";
   scoresButton.textContent = "Live cricket scores";
@@ -120,7 +115,27 @@ function offerInstall() {
   sessionStorage.installOffered = "yes";
   installButton.click();
 }
-setTimeout(offerInstall, 5600);
+setTimeout(offerInstall, 8500);
 installer.addEventListener("close", () => {
   sessionStorage.installOffered = "yes";
+});
+
+// Tab navigation never rewinds a shared match or discards a saved pick.
+document.addEventListener("click", e=>{
+  if(watching||location.hash)return;
+  const action=e.target.closest("[data-action]")?.dataset.action;
+  const dest=e.target.closest("#panelLink")?"Admin":action?.startsWith("tab-")?action.slice(4):null;
+  if(!dest||dest===page)return;
+  history.replaceState({tab:page},"");
+  history.pushState({tab:dest},"");
+},true);
+window.addEventListener("popstate",e=>{
+  if(document.body.classList.contains("onScores")||watching||location.hash||!e.state?.tab)return;
+  document.querySelectorAll("dialog[open]").forEach(d=>d.close());
+  menuOpen(false);
+  scrollTo(0,0);
+  if(e.state.tab==="Admin")return loadPanel();
+  if(e.state.tab==="Plan")return showSchedule();
+  page=e.state.tab;
+  render();
 });

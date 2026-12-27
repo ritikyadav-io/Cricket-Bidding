@@ -240,6 +240,7 @@ function render() {
       Plan: () => planView(),
       Kit: () => supplies(),
       Data: dataPage,
+      Cup: () => cupView(),
     }[page]();
     if (page === "Kit") refreshKit();
     return;
@@ -331,12 +332,14 @@ function add(text) {
   render();
 }
 document.onsubmit = (e) => {
+  if(e.target.id==="ownerForm") return;
   e.preventDefault();
 
   add($("main input").value);
   if (!modal.open) $("main form input")?.focus();
 };
 document.onchange = (e) => {
+  if (e.target.closest("#scorePage")) return;
   if (
     page === "Plan" ||
     modal.contains(e.target) ||

@@ -15,7 +15,7 @@ const newDay = () => ({
   snake: state.snake,
 });
 function tabs() {
-  $("aside").innerHTML = ["Play", "Plan", "Roster", "Kit", "Rivalry", "Data"]
+  $("aside").innerHTML = ["Play", "Plan", "Roster", "Kit", "Cup", "Rivalry"]
     .map((t) =>
       button(
         { Roster: "Players", Rivalry: "Results" }[t] || t,
@@ -41,12 +41,12 @@ function roster() {
           `<article><span class="avatar">${esc([...p][0].toUpperCase())}</span><b>${esc(p)}<em>${role(p)}</em></b>${button("Edit", "edit-" + i, "link")}${state.stage === 0 ? button(state.players.includes(p) ? "✓" : "+", "toggle-" + i, state.players.includes(p) ? "dark" : "") : ""}</article>`,
       )
       .join("") ||
-      "<p>Add players in Play or import your Excel list in Data.</p>") +
+      "<p>Add players in Play or import your Excel list there.</p>") +
     footer(state.players.length + 2 + " playing", "tab-Play", "Back to play")
   );
 }
 document.oninput = (e) => {
-  if (e.target.type === "search") {
+  if (page === "Roster" && !e.target.closest("#scorePage") && e.target.type === "search") {
     document
       .querySelectorAll("article")
       .forEach(
@@ -111,7 +111,7 @@ function rivalry() {
 }
 function dataPage() {
   return (
-    "<h1>Match data</h1><p>Saved on this device.</p>" +
+    "<h1>Backup &amp; restore</h1><p>Saved on this device.</p>" +
     (state.stage === 0
       ? "<h3>Player list</h3><p>Import an .xlsx file with a Name column. Role and Playing are optional.</p>" +
         button("Import player list", "excel", "dark")
@@ -532,6 +532,7 @@ function actions(cmd, i) {
       state.trades.pop();
       break;
     case "result":
+      modal.setAttribute("aria-label","Who won?");
       if (state.phase !== "finished") return;
       modal.innerHTML =
         scoreForm([...captains, ...state.players]) +

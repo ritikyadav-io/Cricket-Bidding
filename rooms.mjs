@@ -44,6 +44,63 @@ function make(m) {
 export const turn = (r) =>
   r.first ^
   (r.snake ? Math.floor((r.picks.length + 1) / 2) % 2 : r.picks.length % 2);
+function voiceMembers(r) {
+  const now = Date.now();
+  return (r.voice || []).filter((p) => p.until > now);
+}
+function voiceAction(r, m, role) {
+  requireThat(
+    !r.result &&
+      typeof m.voiceKey === "string" &&
+      /^[a-f0-9-]{36}$/.test(m.voiceKey),
+    "Voice session unavailable.",
+  );
+  const members = (r.voice = voiceMembers(r));
+  const me = members.find((p) => p.secret === m.voiceKey);
+  if (m.kind === "leave") {
+    r.voice = members.filter((p) => p !== me);
+    for (const p of r.voice) delete p.inbox[me?.id];
+    return;
+  }
+  if (m.kind === "enter" && !me) {
+    requireThat(
+      members.length < 6,
+      "Voice is full. Six people can talk at once.",
+    );
+    members.push({
+      secret: m.voiceKey,
+      id: uuid(),
+      label:
+        role === 2
+          ? "Main admin"
+          : role >= 0
+            ? teams[role]
+            : "Fan · " + (text(m.name, 22) ? m.name.trim() : "Guest"),
+      until: Date.now() + 45000,
+      muted: true,
+      inbox: {},
+    });
+    return;
+  }
+  requireThat(me, "Rejoin voice to reconnect.");
+  me.until = Date.now() + 45000;
+  if (m.kind === "signal") {
+    const target = members.find((p) => p.id === m.to && p !== me);
+    requireThat(
+      target &&
+        text(m.sdp, 16000) &&
+        m.sdp.startsWith("v=0") &&
+        m.type === (me.id < target.id ? "offer" : "answer"),
+      "Voice peer unavailable.",
+    );
+    target.inbox[me.id] = { type: m.type, sdp: m.sdp };
+  } else if (m.kind === "status") {
+    me.muted = m.muted !== false;
+    for (const id of Object.keys(me.inbox))
+      if (!members.some((p) => p.id === id)) delete me.inbox[id];
+  }
+}
+
 export function update(r, m, actor) {
   let role = m.key ? r.keys.indexOf(m.key) : -1;
   if (r.lobby) {
@@ -54,6 +111,13 @@ export function update(r, m, actor) {
         : [0, 1].includes(actor?.role) && m.ticket === r.bidToken
           ? actor.role
           : -1;
+    if(m.action==="rollback"){
+      requireThat(role===2 && !r.result && (!r.phase||r.phase==="locked") && r.picks.length>0 && m.index===r.picks.length && r.picks.at(-1).player===m.player,"The pick changed or the match has started.");
+      r.picks.pop();
+      if(r.autoShared){r.shared="";delete r.autoShared}
+      delete r.phase;
+      return role;
+    }
     if (m.action === "join") {
       requireThat(
         [0, 1].includes(role),
@@ -137,9 +201,9 @@ export function update(r, m, actor) {
           r.players.length % 2 &&
           r.picks.length === r.players.length - 1
         )
-          r.shared = r.players.find(
+          { r.autoShared=true; r.shared = r.players.find(
             (n) => !r.picks.some((p) => p.player === n),
-          );
+          ); }
         if (r.picks.length + Number(!!r.shared) === r.players.length)
           r.phase = "locked";
       }
@@ -208,12 +272,31 @@ export function update(r, m, actor) {
       delete r.huddleOwner;
       break;
     }
+    case "voice":
+      voiceAction(r, m, role);
+      break;
     case "chat":
       requireThat(text(m.message, 250), "Use 1–250 characters.");
       requireThat(
         !r.last || Date.now() - r.last > 300,
         "Please wait a moment.",
       );
+      if (m.clip) {
+        requireThat(
+          typeof m.clip === "string" &&
+            m.clip.length <= 84000 &&
+            /^data:audio\/(webm|mp4|ogg);base64,[a-zA-Z0-9+/]+={0,2}$/.test(
+              m.clip,
+            ),
+          "Voice message too large. Send a shorter recording.",
+        );
+        const id = uuid();
+        r.clips = [
+          ...(r.clips || []).filter((c) => c.until > Date.now()).slice(-3),
+          { id, body: m.clip, until: Date.now() + 600000 },
+        ];
+        m.clipId = id;
+      } else delete m.clipId;
       r.last = Date.now();
       r.chat = [
         ...r.chat.slice(-39),
@@ -225,6 +308,13 @@ export function update(r, m, actor) {
                 ? "Main admin"
                 : teams[role],
           message: m.message.trim(),
+          cupScore:
+            Number.isInteger(m.cupScore) &&
+            m.cupScore >= 0 &&
+            m.cupScore <= 36
+              ? m.cupScore
+              : undefined,
+          clipId: m.clipId,
           time: Date.now(),
         },
       ];
@@ -321,7 +411,7 @@ export async function room(m, db, actor) {
         actor.role === 2 || (actor.role === m.host && actor.role >= 0),
         "Sign in with your captain account.",
       );
-    if (!["read", "chat", "huddle", "dismissCall"].includes(m.action))
+    if (!["read", "chat", "voice", "huddle", "dismissCall"].includes(m.action))
       requireThat(actor.role >= 0, "Admin sign-in required.");
     if (m.action === "pick")
       requireThat(actor.role === 0 || actor.role === 1, "Captains only.");
@@ -420,6 +510,11 @@ export async function room(m, db, actor) {
     const write = m.action !== "read" && !repeated;
     const version = (row?.version || 0) + Number(write);
     if (write) {
+      if (r.voice) r.voice = r.result || r.closed ? [] : voiceMembers(r);
+      if (r.clips)
+        r.clips = r.clips.filter(
+          (c) => c.until > now && r.chat.some((msg) => msg.clipId === c.id),
+        );
       if (event) r.applied = [...(r.applied || []).slice(-31), event];
       const body = JSON.stringify(r),
         expires = row?.expires || now + (r.lobby ? 30 : 1) * 86400000;
@@ -447,12 +542,26 @@ export async function room(m, db, actor) {
       last,
       priorResult,
       video,
+      voice,
+      clips,
       huddleOwner,
       huddle,
       ...data
     } = r;
     return {
       ...data,
+      clipBody:
+        m.action === "read" && m.clipId
+          ? clips?.find((c) => c.id === m.clipId && c.until > now)?.body
+          : undefined,
+      speakers: voiceMembers(r).map(({ id, label, muted }) => ({
+        id,
+        label,
+        muted,
+      })),
+      voiceSession: voiceMembers(r)
+        .filter((p) => p.secret === m.voiceKey)
+        .map(({ id, inbox }) => ({ id, inbox }))[0],
       huddle: huddle?.until > now ? huddle : undefined,
       video: [0, 1].includes(role) && video?.until > now ? video : undefined,
       id,

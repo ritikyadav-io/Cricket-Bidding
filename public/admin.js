@@ -5,18 +5,33 @@ function adminButton(label, command, style = "link") {
   return `<button class="${style}" data-admin="${command}">${label}</button>`;
 }
 function adminLogin(authenticated) {
-  return (
-    '<div class="pitch"><small>Prime Draft</small><h1>Team access</h1><p>' +
-    (authenticated
-      ? "This account has no team permissions. Switch to an approved account."
-      : "Use your approved ChatGPT account to open your team or main admin panel.") +
-    '</p></div><a class="access" target="_top" href="' +
-    (authenticated ? signOut : loginPath) +
-    '">' +
-    (authenticated ? "Sign out" : "Sign in with ChatGPT") +
-    "</a>"
-  );
+  return `<div class="pitch"><small>Prime Draft</small><h1>Admin sign in</h1><p>Manage players, rooms and match results.</p></div>
+  <form id="ownerForm" method="post">
+    <label>Email address<input name="email" type="email" autocapitalize="none" autocomplete="username" required></label>
+    <label>Password<input name="password" type="password" maxlength="256" autocomplete="current-password" required></label>
+    <span role="alert"></span><button class="dark wide">Sign in as admin</button>
+  </form>
+  <a class="access" target="_top" href="${authenticated ? signOut : loginPath}">${authenticated ? "Switch ChatGPT account" : "Captain sign-in with ChatGPT"}</a>`;
 }
+document.addEventListener("submit", async e=>{
+  const form=e.target;
+  if(form.id!=="ownerForm") return;
+  e.preventDefault();
+  const button=form.querySelector("button"), status=form.querySelector("[role=alert]");
+  if(button.disabled) return;
+  button.disabled=true;
+  status.textContent="Signing in…";
+  try {
+    const {token}=await request("ownerLogin",Object.fromEntries(new FormData(form)));
+    if(!token) throw Error("Admin sign-in is unavailable.");
+    sessionStorage.setItem("primeOwner",token);
+    form.reset();
+    if(page==="Admin") await loadPanel();
+  } catch(err){
+    status.textContent=err.message;
+    button.disabled=false;
+  }
+});
 function adminPanel() {
   const { role, authenticated, defaults, extra, matches } = panelData;
   if (role < 0) return adminLogin(authenticated);
@@ -63,12 +78,13 @@ function adminPanel() {
      .join("") || "<p>No active rooms. Select attendance to create one.</p>"
  }
  ${adminButton(state.stage ? "Return to match setup" : "Choose players & create room", "setup", "dark wide")}
+ ${owner?'<button hidden data-push="send">Send match reminder</button>':""}
  <h3>Shared players · ${memberList.length}</h3>
  <div class="row"><input id="memberName" maxlength="48" aria-label="Shared player name" placeholder="Player name">${adminButton("Add", "add", "dark")}</div>
- <details><summary>View shared roster</summary>${memberList.map((name, i) => '<div class="row member">' + esc(name) + (owner && i >= defaults.length ? adminButton("Remove", "remove:" + i) : "") + "</div>").join("")}</details>
+ <details><summary>View shared roster</summary>${memberList.map((name, i) => '<div class="row member">' + esc(name) + (owner ? adminButton("Remove", "remove:" + i) : "") + "</div>").join("")}</details>
  <h3>Official results · ${results.length}</h3><p>Based on the latest 100 rooms. One-phone games stay on that device.</p>
  ${results.map((m) => "<article><b>" + esc(m.result.winner) + "<em>" + new Date(m.result.time).toLocaleDateString() + " · " + esc(scoreLine(m.result)) + "</em></b>" + (owner ? adminButton("Edit", "correct:" + m.id) : "") + "</article>").join("")}
- <a class="access" target="_top" href="${signOut}">Sign out</a>`;
+ ${panelData.passwordSession ? adminButton("Sign out","logout","access wide") : '<a class="access" target="_top" href="'+signOut+'">Sign out</a>'}`;
 }
 async function loadPanel(data) {
   page = "Admin";
@@ -82,6 +98,7 @@ async function loadPanel(data) {
     if (panelData.role >= 0)
       syncRegulars([...panelData.defaults, ...panelData.extra]);
     if (page === "Admin") render();
+    if(current.role===2)window.pushOptions?.();
   } catch (err) {
     if (page !== "Admin" || epoch !== loadPanel.epoch || watching) return;
     loadPanel.failed = true;
@@ -100,6 +117,12 @@ document.addEventListener("click", async (e) => {
   const [cmd, id] = control.dataset.admin.split(":");
   const d = panelData;
   try {
+    if(cmd==="logout"){
+      await request("ownerLogout");
+      sessionStorage.removeItem("primeOwner");
+      panelData=null;
+      return loadPanel();
+    }
     if (cmd === "refresh") {
       scrollTo(0, 0);
       return loadPanel();

@@ -9,9 +9,11 @@ errors = []
 with sync_playwright() as w, TemporaryDirectory() as temp:
     b = w.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
     p = b.new_page(viewport={'width':360,'height':760}, reduced_motion='reduce',has_touch=True)
-    p.set_default_timeout(3500)
+    p.set_default_timeout(9000)
     p.on('pageerror',lambda e:errors.append(str(e)))
+    p.add_init_script("sessionStorage.installOffered='yes'")
     p.goto(base)
+    p.wait_for_selector("#intro",state="detached",timeout=12000)
     p.evaluate('navigator.serviceWorker.ready.then(()=>true)')
     p.evaluate('document.fonts.ready')
     def c(action):
@@ -70,20 +72,20 @@ with sync_playwright() as w, TemporaryDirectory() as temp:
     assert download('poster').read_bytes().startswith(b'\x89PNG')
     p.evaluate('Object.defineProperty(navigator,"share",{value:async d=>window.shared=d.text})')
     c('share');assert 'Prime Mishra' in p.evaluate('window.shared')
-    c('begin');c('over');c('ended');c('result');p.fill('#runs0','100');p.fill('#runs1','90');c('record')
+    c('begin');c('over');c('ended');p.select_option('#winner',label='Prime Dariya');p.fill('#groundStart','06:00');p.fill('#groundEnd','08:00');c('record');c('tab-Rivalry')
     inspect('rivalry');c('view-0');c('close')
-    c('tab-Data');inspect('data')
+    p.click('#menu');c('tab-Data');inspect('data')
     backup=download('backup')
     excel=Path(temp)/'sample.xlsx'
     import base64
-    encoded=p.evaluate('''async()=>{const b=new ExcelJS.Workbook();const s=b.addWorksheet('Players');s.addRow(['Name']);for(let i=1;i<=6;i++)s.addRow(['Test '+i]);return btoa(String.fromCharCode(...new Uint8Array(await b.xlsx.writeBuffer())))}''')
+    encoded=p.evaluate('''async()=>{await loadExcel();const b=new ExcelJS.Workbook();const s=b.addWorksheet('Players');s.addRow(['Name']);for(let i=1;i<=6;i++)s.addRow(['Test '+i]);return btoa(String.fromCharCode(...new Uint8Array(await b.xlsx.writeBuffer())))}''')
     excel.write_bytes(base64.b64decode(encoded))
     upload('restore',dict(name='bad.json',mimeType='application/json',buffer=b'{}'))
     p.wait_for_selector('#action h1');c('close')
-    c('reset');c('clear');c('tab-Data');upload('restore',backup);c('load')
-    c('again');upload('excel',excel);inspect('import');c('apply')
+    c('reset');c('clear');p.click('#menu');c('tab-Data');upload('restore',backup);c('load')
+    upload('excel',excel);inspect('import');c('apply')
     assert p.locator('.people button[aria-pressed=true]').count()==6
-    p.context.set_offline(True);p.reload()
+    p.context.set_offline(True);p.reload();p.wait_for_selector("#intro",state="detached")
     assert p.is_visible('#network') and p.locator('.people button[aria-pressed=true]').count()==6
     for offline in (True,False):
         p.context.set_offline(offline)

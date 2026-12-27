@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { room } from "../rooms.mjs";
 import { dashboard, identity } from "../access.mjs";
 const sql = new DatabaseSync(":memory:");
-for (const file of ["schema.sql", "members.sql"])
+for (const file of ["schema.sql", "members.sql", "owner.sql"])
   sql.exec(readFileSync(file, "utf8"));
 const db = {
   prepare(s) {
@@ -84,3 +84,20 @@ assert.equal((await panel(c)).matches[0].selected.length, 2);
 await go(c, "end");
 await assert.rejects(go(visitor, "read"));
 console.log("Admin access tests passed");
+import {ownerAction} from "../access.mjs";
+import {pbkdf2Sync} from "node:crypto";
+db.batch=async stmts=>stmts.map(q=>q.run());
+const salt="ab".repeat(16);
+env.OWNER_LOGIN="example@test.invalid."+salt+"."+pbkdf2Sync("sample",salt,100000,32,"sha256").toString("hex");
+const login={action:"ownerLogin",email:"example@test.invalid",password:"sample"};
+await assert.rejects(ownerAction({...login,password:"wrong"},env,visitor),/Incorrect/);
+const {token}=await ownerAction(login,env,visitor);
+const session={ownerSession:token,action:"panel"};
+const admin=await ownerAction(session,env,visitor);
+assert.equal(admin.role,2);
+await assert.rejects(panel(a,"removeMember","Player A"));
+assert.deepEqual((await panel(admin,"removeMember","Player A")).defaults,[]);
+await panel(admin,"addMember","Player A");
+assert.ok((await panel(admin)).extra.includes("Player A"));
+await ownerAction({...session,action:"ownerLogout"},env,visitor);
+assert.equal((await ownerAction(session,env,visitor)).role,-1);

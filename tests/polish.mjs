@@ -6,7 +6,7 @@ import { room } from "../rooms.mjs";
 import { dashboard } from "../access.mjs";
 import { report } from "../report.mjs";
 const sql = new DatabaseSync(":memory:");
-for (const p of ["schema", "members", "planner", "indexes"])
+for (const p of ["schema", "owner", "members", "planner", "indexes"])
   sql.exec(readFileSync(p + ".sql", "utf8"));
 let queries = 0;
 const db = {
@@ -35,8 +35,14 @@ const play = (role, action, fields = {}) =>
   room({ id: first.id, action, ticket: first.ticket, ...fields }, db, { role });
 for (const role of [0, 1]) await play(role, "join");
 const toss = { call: 0, requestId: randomUUID() };
-const flip = await play(1, "toss", toss);
-assert.equal((await play(1, "toss", toss)).face, flip.face);
+const other = {call:1,requestId:randomUUID()};
+const race = await Promise.allSettled([
+  play(1,"toss",toss),play(0,"toss",other)
+]);
+assert.equal(race.filter(r=>r.status==="fulfilled").length,1);
+const flip = race.find(r=>r.status==="fulfilled").value;
+assert.equal((await play(-1,"read")).first,flip.first);
+assert.equal((await play(flip.caller,"toss",flip.caller ? toss : other)).face, flip.face);
 const pick = { index: 0, player: "O'Brien", requestId: randomUUID() };
 const selected = await play(flip.first, "pick", pick);
 const again = await play(flip.first, "pick", pick);

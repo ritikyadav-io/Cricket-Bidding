@@ -562,53 +562,6 @@ header div {
   animation: sweep 3s infinite;
   pointer-events: none;
 }
-#intro:before {
-  z-index: -1;
-}
-#intro strong {
-  font: 30px sport;
-  letter-spacing: 2px;
-  color: #c4fc52;
-}
-#intro div {
-  text-align: center;
-  font: clamp(40px, 13vw, 110px) / 1.1 sport;
-  text-shadow: 0 6px 20px #0005;
-}
-#intro span {
-  display: block;
-  animation: arrive 0.65s ease-out both;
-}
-#intro span:last-child {
-  animation-delay: 0.25s;
-}
-#intro i {
-  display: inline-block;
-  color: #c4fc52;
-  font: 42px sport;
-  margin: 14px;
-}
-#skip {
-  border: 0;
-  background: transparent;
-  color: white;
-}
-#intro:after {
-  content: "";
-  height: 5px;
-  background: #c4fc52;
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  transform-origin: left;
-  animation: progress 5s linear;
-}
-@keyframes progress {
-  from {
-    transform: scaleX(0);
-  }
-}
 @keyframes sweep {
   from {
     transform: translateX(-55%);
@@ -629,7 +582,6 @@ header div {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #intro,
   .banner:after {
     display: none;
   }

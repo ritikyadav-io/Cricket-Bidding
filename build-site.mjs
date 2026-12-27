@@ -5,6 +5,7 @@ const types = {
   html: "text/html",
   css: "text/css",
   png: "image/png",
+  webp: "image/webp",
   woff2: "font/woff2",
   ttf: "font/ttf",
 };
@@ -28,6 +29,7 @@ writeFileSync(
     readFileSync("planner.mjs", "utf8") +
     "\n" +
     readFileSync("access.mjs", "utf8") +
+    "\n" + readFileSync("services.mjs","utf8") +
     "\n" +
     readFileSync("rooms.mjs", "utf8") +
     "\nconst files=" +

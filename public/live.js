@@ -31,6 +31,48 @@ const scoreLine = (r) =>
     ? "Ground · " + r.start + " – " + r.end + " IST"
     : r.a + " – " + r.b + (r.star ? " · MVP " + r.star : "");
 let manage = hash.get("manage") === "1";
+let pendingToss, tossTimer;
+function queueToss(r, replay=false) {
+  if(!r?.lobby || r.first===null || r.result || $(".reveal"))return;
+  pendingToss={id:r.id,replay};
+  presentToss();
+}
+function presentToss(){
+  clearTimeout(tossTimer);
+  if(!pendingToss)return;
+  const r=match;
+  if(!r || pendingToss.id!==r.id || r.result || r.closed || !$("#board")){
+    pendingToss=null;
+    return;
+  }
+  if(document.hidden)return;
+  if($("#intro") || $("dialog[open]") || document.body.classList.contains("onScores")){
+    tossTimer=setTimeout(presentToss,250);
+    return;
+  }
+  const replay=pendingToss.replay;
+  pendingToss=null;
+  const face=["Heads","Tails"][r.face];
+  const overlay=document.createElement("div");
+  overlay.className="reveal";
+  overlay.setAttribute("role","status");
+  overlay.innerHTML='<small>'+(replay?"TOSS REPLAY":"FIRST PICK TOSS")+'</small><b>'+
+    teams[r.caller]+" called "+["heads","tails"][r.call]+"</b>"+medallion(r.face)+
+    "<h2>"+face+" · "+teams[r.first]+" first</h2>";
+  overlay.querySelector(".token").classList.add("spinning");
+  document.body.append(overlay);
+  sessionStorage.setItem("toss-"+r.id,"1");
+  const finish=()=>{
+    overlay.remove();
+    document.removeEventListener("visibilitychange",pause);
+  };
+  const pause=()=>{
+    if(document.hidden){finish();pendingToss={id:r.id,replay};}
+  };
+  document.addEventListener("visibilitychange",pause);
+  setTimeout(finish,3400);
+}
+document.addEventListener("visibilitychange",presentToss);
 function lobbyBoard(r, available, lists) {
   const captain = [0, 1].includes(r.role),
     mine = captain && r.turn === r.role,
@@ -70,6 +112,8 @@ function lobbyBoard(r, available, lists) {
     controls += grid(
       act("Bidders link", "captain", "dark") + act("Watch link", "watch"),
     );
+  if (r.role===2 && r.picks.length && (!r.phase||r.phase==="locked")) controls+=act("Undo last pick","rollback","link");
+  if (ready && !r.result) controls += act("Replay toss", "replayToss", "link");
   if (r.canJoin) controls += act("Join as captain", "accept", "dark wide");
   else if (ticket && r.role < 0)
     controls +=
@@ -112,7 +156,26 @@ function lobbyBoard(r, available, lists) {
     esc(r.result ? scoreLine(r.result) : toss) +
     "</p></div>" +
     controls +
-    squads;
+    (r.picks.length
+      ? '<details id="draftLog"><summary>Pick history · ' +
+        r.picks.length +
+        "</summary>" +
+        r.picks
+          .map(
+            (p, i) =>
+              '<div class="row"><span>' +
+              (i + 1) +
+              ". " +
+              esc(p.player) +
+              "</span><b>" +
+              teams[p.role] +
+              "</b></div>",
+          )
+          .join("") +
+        "</details>"
+      : "") +
+    squads +
+    (r.phase ? act("Share squads", "squads", "wide") : "");
   if ($("#seatLogin"))
     $("#seatLogin").onclick = () =>
       sessionStorage.setItem("return-" + r.id, ticket);
@@ -214,8 +277,14 @@ async function request(action, fields = {}) {
           "finish",
         ].includes(action));
   const requestId = retryable && globalThis.crypto?.randomUUID?.();
+  const ownerSession=globalThis.sessionStorage?.getItem("primeOwner");
+  const getPanel=action==="panel" && !ownerSession;
   const payload = JSON.stringify({
+    ...(ownerSession ? {ownerSession} : {}),
     ...(requestId ? { requestId } : {}),
+    ...(action === "read" && globalThis.voiceAccess
+      ? { voiceKey: globalThis.voiceAccess }
+      : {}),
     action,
     id: roomId,
     key,
@@ -233,8 +302,8 @@ async function request(action, fields = {}) {
   let data;
   try {
     const res = await fetch(
-      action === "panel" ? "/api/team" : "/api/room",
-      action === "panel"
+      getPanel ? "/api/team" : "/api/room",
+      getPanel
         ? { signal: ctrl.signal, cache: "no-store" }
         : {
             method: "POST",
@@ -321,7 +390,7 @@ function openRoom() {
   $("aside").hidden = true;
   $("#menu").hidden = true;
   main.innerHTML =
-    '<div id="groupCall"></div><div id="board"></div><div id="calls"></div><details id="discussion"><summary>Room chat</summary><div id="messages" role="log"></div><form id="talk"><input id="message" maxlength="250" aria-label="Chat message" placeholder="Share a thought" required><button class="dark">Send</button></form></details><div id="tools"></div>';
+    '<div id="voice"></div><div id="audios"></div><div id="board"></div><div id="groupCall"></div><div id="calls"></div><details id="discussion"><summary>Room chat</summary><div id="messages" role="log"></div><button class="link" data-note="record">Record voice message</button><div id="notePlayer"></div><form id="talk"><input id="message" maxlength="250" aria-label="Chat message" placeholder="Share a thought" required><button class="dark">Send</button></form></details><div id="tools"></div>';
   $("#discussion").ontoggle = () => {
     if ($("#discussion").open)
       $("#messages").scrollTop = $("#messages").scrollHeight;
@@ -452,7 +521,16 @@ async function sync(action = "read", fields = {}) {
   if (action !== "read" && busy) return false;
   if (action !== "read") busy = true;
   try {
-    const r = await request(action, fields);
+    let r;
+    try {
+      r = await request(action, fields);
+    } catch (error) {
+      // A competing call or a lost reply may have already settled the toss.
+      if (action !== "toss") throw error;
+      const current = await request("read");
+      if (current.first === null) throw error;
+      r = current;
+    }
     if (r.lobby && action === "create" && modal.open) modal.close();
     if (r.official && ["create", "join"].includes(action)) {
       roomId = r.id;
@@ -479,6 +557,7 @@ async function sync(action = "read", fields = {}) {
     if (match && r.version < match.version) return;
     if (!match) openRoom();
     if (r.closed) {
+      window.stopVoice?.();
       forgetRoom();
       location.replace("./");
       return;
@@ -496,35 +575,19 @@ async function sync(action = "read", fields = {}) {
       match.result?.start !== r.result?.start ||
       match.result?.end !== r.result?.end ||
       match.role !== r.role;
-    const justTossed = match?.lobby && match.first === null && r.first !== null;
+    const justTossed = r.lobby && r.first !== null &&
+      (match ? match.first === null : !r.phase && !sessionStorage.getItem("toss-"+r.id));
     const finished = r.lobby && r.result && !match?.result;
     match = r;
     if (changed) drawRoom();
-    if (justTossed) {
-      const reveal = document.createElement("div");
-      reveal.className = "reveal";
-      reveal.setAttribute("role", "status");
-      reveal.innerHTML =
-        "<b>" +
-        teams[r.caller] +
-        " called " +
-        ["heads", "tails"][r.call] +
-        "</b>" +
-        medallion(r.face) +
-        "<h2>" +
-        ["Heads", "Tails"][r.face] +
-        " · " +
-        teams[r.first] +
-        " first</h2>";
-      reveal.querySelector(".token").classList.add("spinning");
-      document.body.append(reveal);
-      setTimeout(() => reveal.remove(), 2400);
-    }
+    if (justTossed) queueToss(r);
     if (finished && action !== "finish") {
       if (modal.open) modal.close();
       notice("Result saved · Returning to Play");
       setTimeout(() => $("#board [data-live=home]")?.click(), 4000);
     }
+    window.syncVoice?.(r);
+    window.cupUpdate?.(r);
     window.refreshConnection?.(r);
     $("#status").textContent =
       "● Live · " +
@@ -540,6 +603,11 @@ async function sync(action = "read", fields = {}) {
               esc(m.author) +
               "</b> " +
               esc(m.message) +
+              (m.clipId
+                ? '<button class="link" data-note="' +
+                  m.clipId +
+                  '">Play voice</button>'
+                : "") +
               (m.time
                 ? "<small>" +
                   new Date(m.time).toLocaleTimeString([], {
@@ -564,6 +632,7 @@ async function sync(action = "read", fields = {}) {
       action === "read" &&
       /closed|expired|Invalid room/.test(error.message)
     ) {
+      window.stopVoice?.();
       forgetRoom();
       clearInterval(timer);
       live.innerHTML = "";
@@ -597,7 +666,32 @@ async function sync(action = "read", fields = {}) {
 document.addEventListener("click", async (e) => {
   const id = e.target.closest("[data-live]")?.dataset.live;
   if (!id) return;
+  if(id==="replayToss")return queueToss(match,true);
+  if(id==="rollback"){
+    const player=match.picks.at(-1)?.player,index=match.picks.length;
+    if(player&&confirm("Return "+player+" to the available players for everyone?"))await sync("rollback",{player,index});
+    return;
+  }
   if (id === "retry") return sync();
+  if (id === "squads") {
+    const text =
+      teams
+        .map(
+          (t, i) =>
+            t +
+            "\n" +
+            [
+              captains[i],
+              ...match.picks.filter((p) => p.role === i).map((p) => p.player),
+            ].join(", "),
+        )
+        .join("\n\n") + (match.shared ? "\nCommon · " + match.shared : "");
+    if (navigator.share) return navigator.share({ text }).catch(() => {});
+    return show(
+      "Final squads",
+      '<textarea readonly rows="8">' + esc(text) + "</textarea>",
+    );
+  }
   if (id === "lobby") {
     if (modal.open) modal.close();
     if (busy || watching || e.target.disabled) return;
