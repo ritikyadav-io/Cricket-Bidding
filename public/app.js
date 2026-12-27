@@ -128,8 +128,10 @@ function attendance() {
  <div class="row">${button("Edit regulars", "tab-Roster", "link")}${button("Share attendance", "roll", "link")}</div>`
      : '<p class="accessNote">Team admins can <a href="/?panel=1">sign in</a> to see their regulars. For a new group, add names below.</p>'
  }
+ <button class="wide dark" data-live="lobby" ${players.length<2?"disabled":""}>Create live room · ${players.length} players</button>
+ <p>Admin shares two links. Captains toss in the room. Odd player counts allow one common player.</p>
  ${controls}</div>
- ${footer(size() + " a side" + (odd ? " + 1 shared" : ""), "next", "Continue to toss", players.length < 2 || (odd && !shared))}`;
+ ${footer(size() + " a side" + (odd ? " + 1 shared" : ""), "next", "One phone · Toss", players.length < 2 || (odd && !shared))}`;
 }
 function medallion(face = 0) {
   return `<div class="arena" aria-label="${face ? "Tails" : "Heads"}"><div class="token ${face ? "tail" : ""}">
@@ -153,7 +155,7 @@ function toss() {
   <label>Who calls?<select id="caller"><option>Prime Dariya</option><option ${state.caller ? "selected" : ""}>Prime Mishra</option></select></label>
   ${grid(["Heads", "Tails"].map((v, j) => button(v, "call-" + j, state.call === j ? "dark" : "")).join(""))}
   <label>Pick order<select><option>Classic · A B A B</option><option ${state.snake ? "selected" : ""}>Snake · A B B A</option></select></label>
-  <button class="wide remote" data-live="create" ${state.call == null ? "disabled" : ""}>Two phones · Toss & invite →</button>
+  <button class="wide remote" data-live="lobby">Create live room →</button>
   ${button("← Edit attendance", "back", "link")}` +
     footer(size() + " a side", "flip", "Flip · 1 phone", state.call == null)
   );
@@ -213,7 +215,7 @@ function draft(locked = false) {
   ${state.shared ? "<p>Shared player · " + esc(state.shared) + "</p>" : ""}
   ${n ? button("Pick history", "log", "link") : ""}
   ${done && !locked ? button("Trade players", "trade", "link") : ""}
-  ${locked ? (state.recorded ? button("Result saved · View", "tab-Rivalry", "dark") : state.phase === "finished" ? button("Record scores", "result", "dark wide") : state.phase === "playing" ? button("End match", "over", "dark wide") : button("Start match", "begin", "dark wide")) : state.trades.length ? button("Undo swap", "revert", "link") : n ? button("↶ Undo last pick", "undo", "link") : ""}
+  ${locked ? (state.recorded ? button("Result saved · View", "tab-Rivalry", "dark") : state.phase === "finished" ? button("Save winner", "result", "dark wide") : state.phase === "playing" ? button("End match", "over", "dark wide") : button("Start match", "begin", "dark wide")) : state.trades.length ? button("Undo swap", "revert", "link") : n ? button("↶ Undo last pick", "undo", "link") : ""}
   ${locked ? "" : footer(done ? "All picked" : "Pick " + (n + 1) + " of " + (n + pool().length), done ? "next" : "reset", done ? "Lock teams" : "Restart")}`;
 }
 function render() {
@@ -440,13 +442,13 @@ document.onclick = async (e) => {
     case "over":
       return show(
         "End match?",
-        "You can enter the scores after the match ends.",
+        "Save the winner and booking time after the match.",
         "ended",
         "End match",
       );
     case "ended":
       state.phase = "finished";
-      break;
+      render();return actions("result");
     case "reset":
       return show(
         "Start over?",

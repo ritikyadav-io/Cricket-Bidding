@@ -46,7 +46,60 @@ export const turn = (r) =>
   (r.snake ? Math.floor((r.picks.length + 1) / 2) % 2 : r.picks.length % 2);
 export function update(r, m, actor) {
   let role = m.key ? r.keys.indexOf(m.key) : -1;
-  if (actor) {
+  if (r.lobby) {
+    role =
+      actor?.role === 2 &&
+      (m.manage || m.action === "correct" || m.action === "end")
+        ? 2
+        : [0, 1].includes(actor?.role) && m.ticket === r.bidToken
+          ? actor.role
+          : -1;
+    if (m.action === "join") {
+      requireThat(
+        [0, 1].includes(role),
+        "Use your private link and captain account.",
+      );
+      r.seats[role] = true;
+      if (r.seats.every(Boolean)) r.invite = null;
+      return role;
+    }
+    if ([0, 1].includes(role) && !r.seats[role]) role = -1;
+    if (m.action === "toss") {
+      requireThat(
+        [0, 1].includes(role) &&
+          !r.invite &&
+          r.first === null &&
+          [0, 1].includes(m.call),
+        "Both captains must join before the toss.",
+      );
+      r.caller = role;
+      r.call = m.call;
+      r.face = crypto.getRandomValues(new Uint8Array(1))[0] % 2;
+      r.first = role ^ Number(r.face !== r.call);
+      return role;
+    }
+    if (["pick", "common"].includes(m.action)) {
+      requireThat(
+        r.first !== null && !r.phase && role === turn(r),
+        "Wait for your turn.",
+      );
+      if (m.action === "common") {
+        requireThat(
+          r.players.length % 2 === 1 &&
+            !r.shared &&
+            m.index === r.picks.length &&
+            r.players.includes(m.player) &&
+            !r.picks.some((p) => p.player === m.player),
+          "Choose an available common player.",
+        );
+        r.shared = m.player;
+        return role;
+      }
+    }
+    if (m.action === "end") requireThat(role === 2, "Main admin only.");
+    if (m.action === "startMatch")
+      requireThat(r.phase === "locked", "Teams must lock first.");
+  } else if (actor) {
     role = actor.role;
     if (m.action === "join") {
       requireThat(role === 1 - r.host, "Sign in as the invited captain.");
@@ -78,6 +131,18 @@ export function update(r, m, actor) {
         "Pick changed. Try again.",
       );
       r.picks.push({ role, player: m.player });
+      if (r.lobby) {
+        if (
+          !r.shared &&
+          r.players.length % 2 &&
+          r.picks.length === r.players.length - 1
+        )
+          r.shared = r.players.find(
+            (n) => !r.picks.some((p) => p.player === n),
+          );
+        if (r.picks.length + Number(!!r.shared) === r.players.length)
+          r.phase = "locked";
+      }
       break;
     case "video": {
       requireThat(
@@ -166,7 +231,10 @@ export function update(r, m, actor) {
       break;
     case "startMatch":
       requireThat(
-        role >= 0 && complete && !r.phase && !r.result,
+        role >= 0 &&
+          complete &&
+          (!r.phase || r.phase === "locked") &&
+          !r.result,
         "Lock both squads before starting.",
       );
       r.phase = "playing";
@@ -197,6 +265,22 @@ export function update(r, m, actor) {
         role >= 0 && complete && !r.result,
         "Only captains can record a completed match.",
       );
+      if (r.lobby || m.winner !== undefined) {
+        requireThat([...teams, "Tie"].includes(m.winner), "Select the winner.");
+        requireThat(
+          [m.start, m.end].every(
+            (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t),
+          ) && m.start !== m.end,
+          "Enter the ground booking start and end times.",
+        );
+        r.result = {
+          winner: m.winner,
+          start: m.start,
+          end: m.end,
+          time: r.priorResult?.time || Date.now(),
+        };
+        break;
+      }
       requireThat(
         [m.a, m.b].every((v) => Number.isInteger(v) && v >= 0 && v <= 9999),
         "Check the scores.",
@@ -266,7 +350,38 @@ export async function room(m, db, actor) {
           (row.expires > now || (actor?.role === 2 && m.action === "correct"))),
       "Room closed or expired.",
     );
-    const r = create ? make(m) : JSON.parse(row.body);
+    const lobby = create && m.lobby === true;
+    if (lobby)
+      requireThat(
+        actor?.role === 2,
+        "Only the main admin can create a live draft.",
+      );
+    const r = create
+      ? make(
+          lobby
+            ? {
+                ...m,
+                host: 0,
+                call: 0,
+                caller: 0,
+                snake: false,
+                shared: m.players?.length % 2 ? m.players[0] : "",
+              }
+            : m,
+        )
+      : JSON.parse(row.body);
+    if (lobby)
+      Object.assign(r, {
+        lobby: true,
+        bidToken: uuid(),
+        seats: [false, false],
+        first: null,
+        call: null,
+        caller: null,
+        face: null,
+        shared: "",
+      });
+
     if (create && actor) {
       r.official = true;
       r.created = now;
@@ -279,7 +394,7 @@ export async function room(m, db, actor) {
     const version = (row?.version || 0) + Number(m.action !== "read");
     if (m.action !== "read") {
       const body = JSON.stringify(r),
-        expires = row?.expires || now + 86400000;
+        expires = row?.expires || now + (r.lobby ? 30 : 1) * 86400000;
       if (db) {
         const q = create
           ? db
@@ -297,6 +412,7 @@ export async function room(m, db, actor) {
     }
     const {
       keys,
+      bidToken,
       invite,
       last,
       priorResult,
@@ -313,10 +429,17 @@ export async function room(m, db, actor) {
       role,
       version,
       waiting: !!invite,
-      turn: turn(r),
-      canJoin: !!actor && !!invite && actor.role === 1 - r.host,
-      ticket:
-        role === r.host || role === 2
+      turn: r.lobby && (r.first === null || r.phase) ? null : turn(r),
+      canJoin: r.lobby
+        ? [0, 1].includes(actor?.role) &&
+          m.ticket === bidToken &&
+          !r.seats[actor.role]
+        : !!actor && !!invite && actor.role === 1 - r.host,
+      ticket: r.lobby
+        ? role === 2
+          ? bidToken
+          : undefined
+        : role === r.host || role === 2
           ? actor
             ? invite
               ? "captain"

@@ -62,6 +62,8 @@ export async function dashboard(m, env, actor) {
       id: row.id,
       created: r.created,
       host: r.host,
+      lobby: r.lobby,
+      seats: r.seats,
       closed: !!r.closed,
       expired: row.expires < Date.now(),
       result: r.result,

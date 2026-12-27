@@ -1,4 +1,4 @@
-const key = "prime-v22";
+const key = "prime-v23";
 self.oninstall = (e) =>
   e.waitUntil(
     caches

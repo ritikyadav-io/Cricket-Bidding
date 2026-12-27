@@ -12,36 +12,135 @@ const roomLink = () => location.origin + location.pathname + "#watch=" + roomId;
 let key = roomId ? localStorage.getItem("seat-" + roomId) : null;
 const act = (label, id, cls = "") =>
   `<button class="${cls}" data-live="${id}">${label}</button>`;
-function scoreForm(names) {
-  return `<h1>Who won?</h1><p>Enter the final runs to calculate the winner and score difference.</p>
- <div class="grid">${teams.map((t, i) => `<label>${t}<input id="runs${i}" type="number" min="0" max="9999" required inputmode="numeric" placeholder="Runs"></label>`).join("")}</div>
- <label>Player of the match<select id="star"><option value="">Optional</option>${names.map((n) => "<option>" + esc(n) + "</option>").join("")}</select></label><p id="calculation" role="status"></p>`;
+function scoreForm() {
+  return '<h1>Who won?</h1><label>Match result<select id="winner"><option value="">Choose winner</option><option>Prime Dariya</option><option>Prime Mishra</option><option>Tie</option></select></label><h3>Ground booking · IST</h3><div class="grid"><label>From<input type="time" id="groundStart" required></label><label>To<input type="time" id="groundEnd" required></label></div><p id="calculation" role="status"></p>';
 }
 function readScores() {
-  const [a, b] = [0, 1].map((i) => $("#runs" + i).valueAsNumber);
-  if (![a, b].every((n) => Number.isInteger(n) && n >= 0 && n <= 9999))
+  const winner = $("#winner").value,
+    start = $("#groundStart").value,
+    end = $("#groundEnd").value;
+  if (!winner || !start || !end || start === end) {
+    $("#calculation").textContent =
+      "Choose the winner and enter both booking times.";
     return null;
-  return {
-    a,
-    b,
-    star: $("#star").value,
-    winner: a === b ? "Tie" : teams[Number(b > a)],
-  };
+  }
+  return { winner, start, end };
 }
 const scoreLine = (r) =>
-  r.a +
-  " – " +
-  r.b +
-  " · " +
-  (r.a === r.b ? "Level scores" : Math.abs(r.a - r.b) + " run gap") +
-  (r.star ? " · MVP " + r.star : "");
-document.addEventListener("input", () => {
-  if (!modal.open || !$("#calculation")) return;
-  const r = readScores();
-  $("#calculation").textContent = r
-    ? r.winner + " · " + scoreLine(r)
-    : "Enter both totals from 0 to 9999.";
-});
+  r.start
+    ? "Ground · " + r.start + " – " + r.end + " IST"
+    : r.a + " – " + r.b + (r.star ? " · MVP " + r.star : "");
+let manage = hash.get("manage") === "1";
+function lobbyBoard(r, available, lists) {
+  const captain = [0, 1].includes(r.role),
+    mine = captain && r.turn === r.role,
+    ready = r.first !== null;
+  const heading = r.result
+    ? r.result.winner === "Tie"
+      ? "Match tied"
+      : r.result.winner + " won"
+    : r.waiting
+      ? "Waiting for captains"
+      : !ready
+        ? "First pick toss"
+        : r.phase === "locked"
+          ? "Teams locked"
+          : r.phase === "playing"
+            ? "Match in progress"
+            : r.phase === "finished"
+              ? "Match finished"
+              : mine
+                ? "Your pick"
+                : teams[r.turn] + " picks";
+  const status = teams
+    .map((t, i) => t + (r.seats[i] ? " ✓" : " …"))
+    .join(" · ");
+  const toss = ready
+    ? teams[r.caller] +
+      " called " +
+      ["heads", "tails"][r.call] +
+      " · " +
+      ["Heads", "Tails"][r.face] +
+      " · " +
+      teams[r.first] +
+      " first"
+    : status;
+  let controls = "";
+  if (r.role === 2 && !r.result)
+    controls += grid(
+      act("Bidders link", "captain", "dark") + act("Watch link", "watch"),
+    );
+  if (r.canJoin) controls += act("Join as captain", "accept", "dark wide");
+  else if (ticket && r.role < 0)
+    controls +=
+      '<a id="seatLogin" class="access" target="_top" href="/signin-with-chatgpt?return_to=' +
+      encodeURIComponent("/?returnRoom=" + r.id) +
+      '">Sign in with your captain account</a>';
+  if (!r.waiting && !ready && captain)
+    controls +=
+      "<p>Either captain can call. The first call flips the coin for everyone.</p>" +
+      grid(act("Heads", "heads", "dark") + act("Tails", "tails"));
+  if (r.role >= 0 && !r.result && r.phase)
+    controls +=
+      r.phase === "locked"
+        ? act("Start match", "begin", "wide dark")
+        : r.phase === "playing"
+          ? act("End match", "over", "wide dark")
+          : act("Save winner", "finish", "wide dark");
+  if (r.result) controls += act("Back to home", "home", "dark wide");
+  const squads = grid(
+    lists
+      .map(
+        (names, i) =>
+          "<section><b>" +
+          teams[i] +
+          "</b><br>" +
+          names.map(esc).join("<br>") +
+          (r.shared ? "<br>" + esc(r.shared) + " · Common" : "") +
+          "</section>",
+      )
+      .join(""),
+  );
+  $("#board").innerHTML =
+    '<div class="pitch"><small>' +
+    r.picks.length +
+    " picked · " +
+    available.length +
+    " left</small><h1>" +
+    heading +
+    "</h1><p>" +
+    esc(r.result ? scoreLine(r.result) : toss) +
+    "</p></div>" +
+    controls +
+    squads;
+  if ($("#seatLogin"))
+    $("#seatLogin").onclick = () =>
+      sessionStorage.setItem("return-" + r.id, ticket);
+  $("#tools").innerHTML =
+    (r.role < 0 ? act("Chat name", "name", "link") : "") +
+    act("Share watch link", "watch", "link") +
+    (available.length
+      ? "<h3>" +
+        (ready ? "Available" : "Coming") +
+        " · " +
+        available.length +
+        "</h3>" +
+        grid(
+          available
+            .map((n) =>
+              mine
+                ? act(esc(n), "pick" + r.players.indexOf(n))
+                : '<span class="bench">' + esc(n) + "</span>",
+            )
+            .join(""),
+        )
+      : "") +
+    (mine && r.players.length % 2 && !r.shared
+      ? act("Choose common player", "common", "wide") +
+        "<p>Otherwise the last player joins both teams.</p>"
+      : "") +
+    (r.role === 2 && !r.result ? act("Close room", "end", "link") : "");
+}
 function notice(msg) {
   const el = $("#notice");
   el.textContent = msg;
@@ -51,7 +150,14 @@ function notice(msg) {
 }
 async function request(action, fields = {}) {
   const safe = ["panel", "read", "planRead", "planList"].includes(action);
-  const payload = JSON.stringify({ action, id: roomId, key, ...fields });
+  const payload = JSON.stringify({
+    action,
+    id: roomId,
+    key,
+    ...(typeof ticket !== "undefined" && ticket ? { ticket } : {}),
+    ...(typeof manage !== "undefined" && manage ? { manage: true } : {}),
+    ...fields,
+  });
   const ctrl = new AbortController(),
     deadline = setTimeout(() => ctrl.abort(), 8500);
   let data;
@@ -112,9 +218,11 @@ function showInvite(captain = false) {
     (captain ? "Private captain link" : "Spectator link") +
     "</h1><p>" +
     (captain
-      ? "Send only to " +
-        teams[1 - match.host] +
-        ". The other captain must sign in with the approved account."
+      ? match.lobby
+        ? "Send this same private link to Prime Dariya and Prime Mishra. Each signs in with their own account."
+        : "Send only to " +
+          teams[1 - match.host] +
+          ". The other captain must sign in with the approved account."
       : "Anyone with this link can watch the draft and chat.") +
     '</p><input id="inviteURL" readonly aria-label="Invite link">' +
     grid(act("Close", "cancel") + act("Copy link", "copy", "dark")) +
@@ -129,17 +237,22 @@ function openRoom() {
   $("#menu").hidden = true;
   main.innerHTML =
     '<div id="groupCall"></div><div id="board"></div><div id="calls"></div><details id="discussion"><summary>Room chat</summary><div id="messages" role="log"></div><form id="talk"><input id="message" maxlength="250" aria-label="Chat message" placeholder="Share a thought" required><button class="dark">Send</button></form></details><div id="tools"></div>';
+  $("#discussion").ontoggle = () => {
+    if ($("#discussion").open)
+      $("#messages").scrollTop = $("#messages").scrollHeight;
+  };
   $("#talk").onsubmit = async (e) => {
     e.preventDefault();
     e.stopPropagation();
     const field = $("#message");
+    const sent = field.value;
     if (
       await sync("chat", {
-        message: field.value,
+        message: sent,
         name: sessionStorage.fan || localStorage.chatAlias || "Guest",
       })
     )
-      field.value = "";
+      if (field.value === sent) field.value = "";
   };
   live.innerHTML =
     '<div class="row"><b id="status">Connecting…</b>' +
@@ -156,41 +269,49 @@ function drawRoom() {
   const available = r.players.filter(
     (n) => n !== r.shared && !r.picks.some((p) => p.player === n),
   );
-  const done = !available.length;
-  const mine = r.role === r.turn && !r.waiting;
-  const title = r.result
-    ? r.result.winner === "Tie"
-      ? "Match tied"
-      : r.result.winner + " won"
-    : done
-      ? r.phase === "playing"
-        ? "Match in progress"
-        : r.phase === "finished"
-          ? "Match finished"
-          : "Final squads"
-      : r.waiting
-        ? "Invite your rival"
-        : mine
-          ? "Your pick"
-          : teams[r.turn] + " picks";
-  const roster = grid(
-    lists
-      .map(
-        (list, i) =>
-          "<section><b>" +
-          teams[i] +
-          "</b><br>" +
-          list.map(esc).join("<br>") +
-          "</section>",
-      )
-      .join(""),
-  );
-  const latest = r.picks.at(-1);
-  const label =
-    r.role < 0 ? "Spectator" : r.role === 2 ? "Main admin" : teams[r.role];
-  $("#status").textContent = "● Live · " + label;
-  $("#board").innerHTML =
-    `<div class="pitch"><small>${r.snake ? "Snake" : "Classic"} · ${r.picks.length}/${r.picks.length + available.length} picks</small><h1>${title}</h1>
+  if (r.lobby) {
+    if (r.role === 2 || ([0, 1].includes(r.role) && ticket))
+      sessionStorage.setItem(
+        "resume-" + r.id,
+        r.role === 2 ? "manage" : ticket,
+      );
+    lobbyBoard(r, available, lists);
+  } else {
+    const done = !available.length;
+    const mine = r.role === r.turn && !r.waiting;
+    const title = r.result
+      ? r.result.winner === "Tie"
+        ? "Match tied"
+        : r.result.winner + " won"
+      : done
+        ? r.phase === "playing"
+          ? "Match in progress"
+          : r.phase === "finished"
+            ? "Match finished"
+            : "Final squads"
+        : r.waiting
+          ? "Invite your rival"
+          : mine
+            ? "Your pick"
+            : teams[r.turn] + " picks";
+    const roster = grid(
+      lists
+        .map(
+          (list, i) =>
+            "<section><b>" +
+            teams[i] +
+            "</b><br>" +
+            list.map(esc).join("<br>") +
+            "</section>",
+        )
+        .join(""),
+    );
+    const latest = r.picks.at(-1);
+    const label =
+      r.role < 0 ? "Spectator" : r.role === 2 ? "Main admin" : teams[r.role];
+    $("#status").textContent = "● Live · " + label;
+    $("#board").innerHTML =
+      `<div class="pitch"><small>${r.snake ? "Snake" : "Classic"} · ${r.picks.length}/${r.picks.length + available.length} picks</small><h1>${title}</h1>
  <p>${r.result ? esc(scoreLine(r.result)) : latest ? esc(latest.player) + " joined " + teams[latest.role] : teams[r.caller] + " called " + (r.call ? "tails" : "heads") + " · " + (r.face ? "Tails" : "Heads") + " · " + teams[r.first] + " first"}</p>
  <progress max="${r.picks.length + available.length}" value="${r.picks.length}"></progress></div>
  ${r.waiting ? "" : upNext(r.first, r.snake, r.picks.length, available.length)}
@@ -199,29 +320,32 @@ function drawRoom() {
  ${r.official && r.role < 0 && !r.canJoin ? '<a class="access" target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fpanel%3D1">Captain sign-in</a>' : ""}
  ${done && !r.result && r.role >= 0 ? (r.phase === "finished" ? act("Record scores", "finish", "dark wide") : r.phase === "playing" ? act("End match", "over", "dark wide") : act("Start match", "begin", "dark wide")) : ""}
  ${roster}${r.shared ? "<p>Shared · " + esc(r.shared) + "</p>" : ""}`;
-  $("#tools").innerHTML =
-    act("Share spectator link", "watch", "link") +
-    (r.role < 0 ? act("Chat name", "name", "link") : "") +
-    (available.length
-      ? "<h3>Available · " +
-        available.length +
-        "</h3>" +
-        grid(
-          available
-            .map((n) =>
-              mine
-                ? act(esc(n), "pick" + r.players.indexOf(n))
-                : '<span class="bench">' + esc(n) + "</span>",
-            )
-            .join(""),
-        )
-      : "") +
-    (r.role === 2 || r.role === r.host ? act("End room", "end", "link") : "");
+    $("#tools").innerHTML =
+      act("Share spectator link", "watch", "link") +
+      (r.role < 0 ? act("Chat name", "name", "link") : "") +
+      (available.length
+        ? "<h3>Available · " +
+          available.length +
+          "</h3>" +
+          grid(
+            available
+              .map((n) =>
+                mine
+                  ? act(esc(n), "pick" + r.players.indexOf(n))
+                  : '<span class="bench">' + esc(n) + "</span>",
+              )
+              .join(""),
+          )
+        : "") +
+      (r.role === 2 || r.role === r.host ? act("End room", "end", "link") : "");
+  }
   if (
     r.result &&
-    r.role >= 0 &&
     !state.history.some(
-      (m) => m.room === r.id && m.note === scoreLine(r.result),
+      (m) =>
+        m.room === r.id &&
+        m.note === scoreLine(r.result) &&
+        m.winner === r.result.winner,
     )
   ) {
     state.history = state.history.filter((m) => m.room !== r.id);
@@ -243,10 +367,20 @@ async function sync(action = "read", fields = {}) {
   if (action !== "read") busy = true;
   try {
     const r = await request(action, fields);
+    if (r.lobby && action === "create" && modal.open) modal.close();
     if (r.official && ["create", "join"].includes(action)) {
       roomId = r.id;
-      history.replaceState(null, "", roomLink());
-      ticket = null;
+      if (r.lobby) {
+        manage = r.role === 2;
+        history.replaceState(
+          null,
+          "",
+          roomLink() + (manage ? "&manage=1" : "&captain=" + ticket),
+        );
+      } else {
+        history.replaceState(null, "", roomLink());
+        ticket = null;
+      }
     }
     if (r.key) {
       key = r.key;
@@ -268,6 +402,9 @@ async function sync(action = "read", fields = {}) {
       match.picks.length !== r.picks.length ||
       match.waiting !== r.waiting ||
       match.phase !== r.phase ||
+      match.first !== r.first ||
+      match.shared !== r.shared ||
+      String(match.seats) !== String(r.seats) ||
       match.result?.time !== r.result?.time ||
       match.role !== r.role;
     match = r;
@@ -323,7 +460,7 @@ async function sync(action = "read", fields = {}) {
         "<h1>Toss unavailable</h1><p>" +
         esc(error.message) +
         "</p>" +
-        act("Try again", "create", "dark") +
+        act("Try again", fields.lobby ? "lobby" : "create", "dark") +
         act("Close", "cancel");
       modal.showModal();
     } else notice(error.message);
@@ -338,6 +475,68 @@ async function sync(action = "read", fields = {}) {
 document.addEventListener("click", async (e) => {
   const id = e.target.closest("[data-live]")?.dataset.live;
   if (!id) return;
+  if (id === "lobby") {
+    if (modal.open) modal.close();
+    if (busy || watching || e.target.disabled) return;
+    e.target.disabled = true;
+    try {
+      const info = await request("panel");
+      if (watching || page !== "Play") return;
+      if (info.role !== 2) {
+        modal.innerHTML =
+          (info.role < 0
+            ? adminLogin(info.authenticated)
+            : "<h1>Main admin only</h1><p>Ask the organiser for your bidders link.</p>") +
+          act("Close", "cancel");
+        modal.showModal();
+        return;
+      }
+      await sync("create", { lobby: true, players: [...state.players] });
+    } catch (err) {
+      notice(err.message);
+    } finally {
+      e.target.disabled = false;
+    }
+    return;
+  }
+  if (id === "heads" || id === "tails")
+    return sync("toss", { call: Number(id === "tails") });
+  if (id === "common") {
+    modal.innerHTML =
+      "<h1>Common player</h1><p>Plays for both teams. Your turn stays with you.</p>" +
+      match.players
+        .map((p, i) =>
+          match.picks.some((x) => x.player === p)
+            ? ""
+            : act(esc(p), "sharePlayer" + i, "wide"),
+        )
+        .join("") +
+      act("Cancel", "cancel");
+    modal.showModal();
+    return;
+  }
+  if (id.startsWith("sharePlayer")) {
+    modal.close();
+    return sync("common", {
+      player: match.players[Number(id.slice(11))],
+      index: match.picks.length,
+    });
+  }
+  if (id === "home") {
+    if (
+      match.role === 2 &&
+      state.stage === 0 &&
+      JSON.stringify(state.players) === JSON.stringify(match.players)
+    ) {
+      state = newDay();
+      localStorage.prime = JSON.stringify(state);
+    }
+    sessionStorage.removeItem("resume-" + roomId);
+    delete localStorage.recentDraft;
+    forgetRoom();
+    location.replace("./");
+    return;
+  }
   if (id === "resume") {
     location.href =
       location.origin + location.pathname + "#watch=" + localStorage.lastRoom;
@@ -366,7 +565,8 @@ document.addEventListener("click", async (e) => {
   }
   if (id === "ended") {
     modal.close();
-    return sync("finishMatch");
+    if (await sync("finishMatch")) $("#board [data-live=finish]")?.click();
+    return;
   }
   if (id === "create") {
     if (modal.open) modal.close();
@@ -471,12 +671,24 @@ document.addEventListener("click", async (e) => {
   } else if (id === "score") {
     const scores = readScores();
     if (!scores) {
-      $("#calculation").textContent = "Enter both scores.";
       return;
     }
-    if (await sync("finish", scores)) modal.close();
+    if (await sync("finish", scores)) {
+      modal.close();
+      $("#board [data-live=home]")?.click();
+    }
   }
 });
+const backRoom = new URLSearchParams(location.search).get("returnRoom");
+if (!roomId && backRoom && /^[a-f0-9-]{36}$/.test(backRoom)) {
+  const saved = sessionStorage.getItem("return-" + backRoom);
+  if (saved) {
+    roomId = backRoom;
+    ticket = saved;
+    sessionStorage.removeItem("return-" + backRoom);
+    history.replaceState(null, "", roomLink() + "&captain=" + ticket);
+  }
+}
 if (roomId) {
   watching = true;
   main.innerHTML = '<div class="skeleton">Joining room…</div>';

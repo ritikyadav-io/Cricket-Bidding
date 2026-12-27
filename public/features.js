@@ -443,7 +443,7 @@ function actions(cmd, i) {
       const result = readScores();
       if (!result) {
         modal.showModal();
-        $("#calculation").textContent = "Enter both scores from 0 to 9999.";
+
         return;
       }
       state.history.unshift({
@@ -452,8 +452,9 @@ function actions(cmd, i) {
         summary: summary(),
         date: new Date().toLocaleDateString("en-GB"),
       });
-      state.recorded = true;
-      page = "Rivalry";
+      state = newDay();
+      page = "Play";
+      notice("Winner saved in Results");
       break;
     }
     case "view":

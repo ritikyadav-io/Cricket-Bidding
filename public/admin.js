@@ -54,8 +54,8 @@ function adminPanel() {
      .map(
        (
          m,
-       ) => `<div class="matchCard"><b>${m.waiting ? "Waiting for " + teams[1 - m.host] : m.phase === "playing" ? "Match in progress" : m.phase === "finished" ? "Ready for scores" : "Draft & squads"}</b>
- <p>${new Date(m.created).toLocaleDateString()} · ${m.count} players · ${teams[m.host]}</p>
+       ) => `<div class="matchCard"><b>${m.waiting ? (m.lobby ? "Waiting for captains" : "Waiting for " + teams[1 - m.host]) : m.phase === "playing" ? "Match in progress" : m.phase === "finished" ? "Ready for result" : "Draft & squads"}</b>
+ <p>${new Date(m.created).toLocaleDateString()} · ${m.count} players · ${m.lobby ? "Two captains" : teams[m.host]}</p>
  ${m.selected.length ? "<p>" + (owner ? "Picked" : "Your picks") + " · " + m.selected.map(esc).join(", ") + "</p>" : ""}
  <a class="access" href="/#watch=${m.id}" data-admin="open:${m.id}">Open room →</a>
  ${owner ? adminButton("Close room", "end:" + m.id) : ""}</div>`,
@@ -100,7 +100,15 @@ document.addEventListener("click", async (e) => {
       return loadPanel();
     }
     if (cmd === "open") {
-      location.href = "/#watch=" + id;
+      const token = sessionStorage.getItem("resume-" + id);
+      location.href =
+        "/#watch=" +
+        id +
+        (d.role === 2
+          ? "&manage=1"
+          : /^[a-f0-9-]{36}$/.test(token)
+            ? "&captain=" + token
+            : "");
       location.reload();
       return;
     }
@@ -148,9 +156,9 @@ document.addEventListener("click", async (e) => {
           button("Cancel", "close") +
             adminButton("Correct", "save:" + id, "dark"),
         );
-      $("#runs0").value = m.result.a;
-      $("#runs1").value = m.result.b;
-      $("#star").value = m.result.star;
+      $("#winner").value = m.result.winner;
+      $("#groundStart").value = m.result.start || "";
+      $("#groundEnd").value = m.result.end || "";
       modal.showModal();
     }
     if (cmd === "save") {

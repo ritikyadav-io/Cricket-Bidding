@@ -102,11 +102,19 @@
       if (watching || id !== localStorage.recentDraft) return;
       const h = r.huddle;
       observe(r);
+      const access = sessionStorage.getItem("resume-" + id);
+      const suffix =
+        access === "manage"
+          ? "&manage=1"
+          : /^[a-f0-9-]{36}$/.test(access)
+            ? "&captain=" + access
+            : "";
       home.hidden = false;
       home.innerHTML =
         (h ? heading(h) + join(h) : "") +
         '<a class="access" href="/#watch=' +
         id +
+        suffix +
         '">Open recent room · ' +
         r.chat.length +
         " messages</a>" +
