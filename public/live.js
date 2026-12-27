@@ -50,12 +50,44 @@ function notice(msg) {
   notice.timer = setTimeout(() => (el.hidden = true), 4000);
 }
 async function request(action, fields = {}) {
-  const res = await fetch("/api/room", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, id: roomId, key, ...fields }),
-    signal: AbortSignal.timeout(9000),
-  });
+  let res;
+  const safe = ["panel", "read"].includes(action);
+  for (let attempt = 0; attempt <= (safe ? 1 : 0); attempt++) {
+    const ctrl = new AbortController(),
+      deadline = setTimeout(() => ctrl.abort(), 10000);
+    try {
+      res = await fetch(
+        action === "panel" && !attempt ? "/api/team" : "/api/room",
+        action === "panel" && !attempt
+          ? { signal: ctrl.signal, cache: "no-store" }
+          : {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action, id: roomId, key, ...fields }),
+              signal: ctrl.signal,
+            },
+      );
+      if (
+        attempt === 0 &&
+        safe &&
+        (res.status >= 500 ||
+          !res.headers.get("content-type")?.includes("json"))
+      )
+        continue;
+      break;
+    } catch {
+      if (!attempt && safe) continue;
+      throw Error(
+        navigator.onLine === false
+          ? "You’re offline. Reconnect and retry."
+          : ctrl.signal.aborted
+            ? "Server timed out. Check room status before retrying."
+            : "Cannot reach the room server. Open the hosted app in your browser.",
+      );
+    } finally {
+      clearTimeout(deadline);
+    }
+  }
   if (!res.headers.get("content-type")?.includes("json"))
     throw Error("Live server unavailable. Open the hosted app.");
   const data = await res.json();
@@ -85,7 +117,7 @@ function openRoom() {
   $("aside").hidden = true;
   $("#menu").hidden = true;
   main.innerHTML =
-    '<div id="board"></div><details id="discussion"><summary>Room chat</summary><div id="messages" role="log"></div><form id="talk"><input id="message" maxlength="250" aria-label="Chat message" placeholder="Share a thought" required><button class="dark">Send</button></form></details><div id="tools"></div>';
+    '<div id="board"></div><div id="calls"></div><details id="discussion"><summary>Room chat</summary><div id="messages" role="log"></div><form id="talk"><input id="message" maxlength="250" aria-label="Chat message" placeholder="Share a thought" required><button class="dark">Send</button></form></details><div id="tools"></div>';
   $("#talk").onsubmit = async (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -229,6 +261,7 @@ async function sync(action = "read", fields = {}) {
       match.role !== r.role;
     match = r;
     if (changed) drawRoom();
+    window.refreshConnection?.(r);
     $("#status").textContent =
       "● Live · " +
       (r.role < 0 ? "Spectator" : r.role === 2 ? "Main admin" : teams[r.role]);
@@ -261,9 +294,18 @@ async function sync(action = "read", fields = {}) {
       return;
     }
     if (action === "read" && match) $("#status").textContent = "Reconnecting…";
-    else notice(error.message);
+    else if (action === "create") {
+      modal.innerHTML =
+        "<h1>Toss unavailable</h1><p>" +
+        esc(error.message) +
+        "</p>" +
+        act("Try again", "create", "dark") +
+        act("Close", "cancel");
+      modal.showModal();
+    } else notice(error.message);
     if (action === "read" && !match)
-      main.innerHTML = '<h1>Unable to join</h1><a href="./">Return to Play</a>';
+      main.innerHTML =
+        '<h1>Unable to join</h1><button onclick="location.reload()">Retry</button><a href="./">Return to Play</a>';
     return false;
   } finally {
     if (action !== "read") busy = false;
@@ -303,6 +345,7 @@ document.addEventListener("click", async (e) => {
     return sync("finishMatch");
   }
   if (id === "create") {
+    if (modal.open) modal.close();
     if (!["localhost", "127.0.0.1"].includes(location.hostname)) {
       try {
         const info = await request("panel");
@@ -323,7 +366,13 @@ document.addEventListener("click", async (e) => {
           return;
         }
       } catch (err) {
-        notice(err.message);
+        modal.innerHTML =
+          "<h1>Two phones</h1><p>" +
+          esc(err.message) +
+          '</p><a class="access" target="_top" href="https://prime-duel-cricket-726.lustrousbegonia8.chatgpt.site/">Open hosted app</a>' +
+          act("Retry", "create") +
+          act("Close", "cancel");
+        modal.showModal();
         return;
       }
     }

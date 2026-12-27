@@ -79,6 +79,39 @@ export function update(r, m, actor) {
       );
       r.picks.push({ role, player: m.player });
       break;
+    case "video": {
+      requireThat(
+        [0, 1].includes(role) && !r.invite,
+        "Both captains must join first.",
+      );
+      const v = r.video,
+        active = v?.until > Date.now();
+      if (m.kind === "offer") {
+        requireThat(!active, "Call already started. Answer or dismiss it.");
+        requireThat(text(m.sdp, 30000), "Invalid offer");
+        r.video = {
+          from: role,
+          id: uuid(),
+          offer: m.sdp,
+          until: Date.now() + 90000,
+        };
+      } else {
+        requireThat(active && v.id === m.session, "Call expired");
+        if (m.kind === "end") delete r.video;
+        else {
+          requireThat(
+            m.kind === "answer" &&
+              v.from !== role &&
+              !v.answer &&
+              text(m.sdp, 30000),
+            "Invalid answer",
+          );
+          v.answer = m.sdp;
+          v.until = Date.now() + 3600000;
+        }
+      }
+      break;
+    }
     case "chat":
       requireThat(text(m.message, 250), "Use 1–250 characters.");
       requireThat(
@@ -230,9 +263,10 @@ export async function room(m, db, actor) {
         if (!(await q.run()).meta.changes) continue;
       } else memory.set(id, { body, version, expires });
     }
-    const { keys, invite, last, priorResult, ...data } = r;
+    const { keys, invite, last, priorResult, video, ...data } = r;
     return {
       ...data,
+      video: [0, 1].includes(role) && video?.until > now ? video : undefined,
       id,
       role,
       version,

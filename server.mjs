@@ -1,3 +1,5 @@
+import { WebSocketServer } from "ws";
+import { subscribe, publish, scores } from "./transport.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -13,6 +15,21 @@ const types = {
   webmanifest: "application/manifest+json",
 };
 const server = createServer(async (req, res) => {
+  if (req.url === "/api/scores") {
+    const feed = await scores();
+    res.writeHead(feed.status, Object.fromEntries(feed.headers));
+    res.end(await feed.text());
+    return;
+  }
+  if (req.url === "/api/team") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(
+      JSON.stringify({
+        error: "Admin sign-in is available on the hosted app.",
+      }),
+    );
+    return;
+  }
   if (req.url === "/api/room" && req.method === "POST") {
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
@@ -23,7 +40,10 @@ const server = createServer(async (req, res) => {
         raw += chunk;
         if (raw.length > 100000) throw Error("Request too large");
       }
-      res.end(JSON.stringify(await room(JSON.parse(raw))));
+      const m = JSON.parse(raw);
+      const result = await room(m);
+      if (m.action !== "read") publish(result);
+      res.end(JSON.stringify(result));
     } catch (error) {
       res.statusCode = 400;
       res.end(JSON.stringify({ error: error.message }));
@@ -34,7 +54,12 @@ const server = createServer(async (req, res) => {
   try {
     if (!/^[\w.-]+$/.test(file) || !Object.hasOwn(types, file.split(".").pop()))
       throw Error();
-    const bytes = await readFile(new URL("./public/" + file, import.meta.url));
+    const bytes =
+      file === "regulars.js" && process.env.PUBLIC_LINEUP
+        ? "window.initialRegulars=" +
+          JSON.stringify(JSON.parse(process.env.PUBLIC_LINEUP)) +
+          ";"
+        : await readFile(new URL("./public/" + file, import.meta.url));
     res.writeHead(200, {
       "Content-Type": types[file.split(".").pop()],
       "Cache-Control": "no-cache",
@@ -56,3 +81,14 @@ server.listen(
   ),
   "0.0.0.0",
 );
+
+const sockets = new WebSocketServer({
+  server,
+  path: "/api/ws",
+  maxPayload: 128,
+});
+sockets.on("connection", (ws, req) => {
+  const id = new URL(req.url, "http://localhost").searchParams.get("id");
+  if (!/^[a-f0-9-]{36}$/.test(id)) return ws.close();
+  subscribe(id, ws);
+});

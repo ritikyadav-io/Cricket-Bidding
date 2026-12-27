@@ -562,3 +562,41 @@ main summary {
     padding-inline: 2px;
   }
 }
+#calls {
+  position: relative;
+  margin: 12px 0;
+}
+#calls video {
+  display: block;
+  background: #102635;
+  width: 100%;
+  border-radius: 16px;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+}
+#calls video + video {
+  position: absolute;
+  right: 10px;
+  top: 34px;
+  width: 27%;
+  transform: scaleX(-1);
+}
+#calls button {
+  min-height: 44px;
+}
+.scores article {
+  background: #f4f5ed;
+  border-radius: 14px;
+  padding: 16px;
+  margin: 12px 0;
+}
+.scores h3 {
+  font-size: 17px;
+  margin: 6px 0;
+}
+.scores a {
+  color: #075347;
+  font-weight: bold;
+  display: block;
+  padding: 10px 0;
+}

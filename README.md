@@ -65,3 +65,12 @@ The hosted **Plan** tab uses India Standard Time. Ritik schedules one match per 
 Use Share invite for the guest link. Everyone with that link can see the names, replies and venue. Guests can change their own reply in the original browser. Keep the invite within the group. The waitlist follows confirmation order and reserves two spots for captains. Only confirmed names transfer to a new draft. Booking labels are manually maintained and no payments or reservations are made.
 
 The hosted Worker needs planner.sql as the next migration. The standalone Node demo has no hosted identity provider or planner database. Run node tests/planner.mjs with Node 24 to check planning permissions and attendance changes against an in-memory SQLite database.
+
+### Live services
+The deployed app loads its public default player names from PUBLIC_LINEUP (a JSON array of strings). Every visitor can read it. Keep confidential information out of this array. The generic source ships an empty list. Local additions persist on this device. Use a Plan invite to collect attendance from other devices.
+
+Run npm ci and npm start for a local demo. The Node demo uses in-memory captain links. Production dashboards, identity and shared planning require the hosted Worker, trusted identity headers, administrator configuration and database migrations. Static file hosting alone cannot run rooms.
+
+WebSocket notifications signal room version changes. Clients also refresh over HTTP to cover disconnections and separate server instances. Captain video requires HTTPS or localhost and microphone and camera permissions. Calls use STUN without a TURN relay. Restrictive mobile networks may prevent a connection. Live scores come from the ESPNcricinfo RSS feed with links to full external scorecards.
+
+Run node tests/communications.mjs for the socket and signaling test on port 43128.

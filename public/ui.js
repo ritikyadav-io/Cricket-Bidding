@@ -39,6 +39,11 @@ function menuOpen(open) {
     link.onclick = () => menuOpen(false);
     drawer.append(link);
   }
+  const scoresButton = document.createElement("button");
+  scoresButton.dataset.scores = "";
+  scoresButton.textContent = "Live cricket scores";
+  scoresButton.onclick = () => menuOpen(false);
+  drawer.append(scoresButton);
   drawer.showModal();
 }
 menuButton.onclick = () => menuOpen(!drawer.open);

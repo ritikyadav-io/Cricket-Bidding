@@ -2,5 +2,8 @@
   "scripts": {
     "start": "node server.mjs",
     "dev": "node server.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
   }
 }

@@ -1,6 +1,47 @@
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname;
+    if (path === "/regulars.js" && env.PUBLIC_LINEUP)
+      return new Response(
+        "window.initialRegulars=" +
+          JSON.stringify(JSON.parse(env.PUBLIC_LINEUP)) +
+          ";",
+        {
+          headers: {
+            "Content-Type": "text/javascript",
+            "Cache-Control": "no-cache",
+          },
+        },
+      );
+    if (path === "/api/scores") return scores();
+    if (
+      path === "/api/ws" &&
+      req.headers.get("Upgrade")?.toLowerCase() === "websocket"
+    ) {
+      const id = new URL(req.url).searchParams.get("id");
+      if (
+        !/^[a-f0-9-]{36}$/.test(id) ||
+        req.headers.get("Origin") !== new URL(req.url).origin
+      )
+        return new Response(null, { status: 403 });
+      const [client, server] = Object.values(new WebSocketPair());
+      server.accept();
+      subscribe(id, server);
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    if (path === "/api/team" && req.method === "GET") {
+      try {
+        return Response.json(
+          await dashboard({ action: "panel" }, env, identity(req, env)),
+          { headers: { "Cache-Control": "no-store" } },
+        );
+      } catch {
+        return Response.json(
+          { error: "Team storage is unavailable. Retry shortly." },
+          { status: 503 },
+        );
+      }
+    }
     if (path === "/api/room") {
       try {
         if (
@@ -18,6 +59,7 @@ export default {
             : ["panel", "addMember", "removeMember"].includes(m.action)
               ? await dashboard(m, env, actor)
               : await room(m, env.DB, actor);
+        if (result.id && result.version && m.action !== "read") publish(result);
         return Response.json(result, {
           headers: { "Cache-Control": "no-store" },
         });

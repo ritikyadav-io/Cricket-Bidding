@@ -78,9 +78,12 @@ async function loadPanel(data) {
     if (panelData.role >= 0)
       syncRegulars([...panelData.defaults, ...panelData.extra]);
     if (page === "Admin") render();
-  } catch {
+  } catch (err) {
+    if (page !== "Admin") return;
     main.innerHTML =
-      "<p>Team access needs the hosted app and an internet connection.</p>" +
+      "<h1>Team access</h1><p>" +
+      esc(err.message) +
+      '</p><a class="access" target="_top" href="https://prime-duel-cricket-726.lustrousbegonia8.chatgpt.site/?panel=1">Open hosted admin</a>' +
       adminButton("Retry", "refresh");
   }
 }

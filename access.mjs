@@ -16,7 +16,7 @@ export async function dashboard(m, env, actor) {
     if (m.action !== "panel") throw Error("Admin sign-in required.");
     return actor;
   }
-  const defaults = JSON.parse(env.PRIME_SQUAD || "[]");
+  const defaults = JSON.parse(env.PUBLIC_LINEUP || env.PRIME_SQUAD || "[]");
   const canonical = (s) => s.trim().replace(/\s+/g, " ").toLowerCase();
   if (m.action === "addMember") {
     if (typeof m.name !== "string") throw Error("Enter a player name.");
