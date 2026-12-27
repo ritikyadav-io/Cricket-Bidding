@@ -81,7 +81,8 @@ async function loadPanel(data) {
   } catch (err) {
     if (page !== "Admin") return;
     main.innerHTML =
-      "<h1>Team access</h1><p>" +
+      adminLogin(false) +
+      "<p>" +
       esc(err.message) +
       '</p><a class="access" target="_top" href="https://prime-duel-cricket-726.lustrousbegonia8.chatgpt.site/?panel=1">Open hosted admin</a>' +
       adminButton("Retry", "refresh");

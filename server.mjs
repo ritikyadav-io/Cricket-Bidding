@@ -1,5 +1,11 @@
 import { WebSocketServer } from "ws";
-import { subscribe, publish, scores, leagueFeed } from "./transport.mjs";
+import {
+  subscribe,
+  publish,
+  scores,
+  leagueFeed,
+  conditions,
+} from "./transport.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -15,6 +21,12 @@ const types = {
   webmanifest: "application/manifest+json",
 };
 const server = createServer(async (req, res) => {
+  if (req.url.startsWith("/api/weather?")) {
+    const result = await conditions(new URL(req.url, "http://localhost"));
+    res.writeHead(result.status, Object.fromEntries(result.headers));
+    res.end(await result.text());
+    return;
+  }
   if (req.url === "/api/scores" || req.url.startsWith("/api/league/")) {
     const feed = await (req.url === "/api/scores"
       ? scores()
@@ -32,7 +44,7 @@ const server = createServer(async (req, res) => {
     );
     return;
   }
-  if (req.url === "/api/room" && req.method === "POST") {
+  if (["/api/room", "/match-sync"].includes(req.url) && req.method === "POST") {
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
     try {

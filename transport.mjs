@@ -97,3 +97,42 @@ export async function leagueFeed(id) {
     headers: { "Cache-Control": "public,max-age=60" },
   });
 }
+export async function conditions(url) {
+  const params = new URL(url).searchParams;
+  const city = params.get("city")?.trim();
+  const lat = Number(params.get("lat")),
+    lon = Number(params.get("lon"));
+  if (
+    city
+      ? city.length < 2 || city.length > 70
+      : !params.get("lat") ||
+        !params.get("lon") ||
+        !(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)
+  )
+    return new Response(null, { status: 400 });
+  const coords = "latitude=" + lat.toFixed(2) + "&longitude=" + lon.toFixed(2);
+  const endpoint = city
+    ? "https://geocoding-api.open-meteo.com/v1/search?name=" +
+      encodeURIComponent(city) +
+      "&count=5"
+    : params.has("air")
+      ? "https://air-quality-api.open-meteo.com/v1/air-quality?" +
+        coords +
+        "&current=us_aqi"
+      : "https://api.open-meteo.com/v1/forecast?" +
+        coords +
+        "&current=temperature_2m,wind_speed_10m&daily=precipitation_probability_max,temperature_2m_max&timezone=auto";
+  try {
+    const res = await fetch(endpoint, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw Error();
+    const data = await res.json();
+    return Response.json(data, {
+      headers: { "Cache-Control": "private, max-age=600" },
+    });
+  } catch {
+    return Response.json(
+      { error: "Weather service unavailable" },
+      { status: 503 },
+    );
+  }
+}

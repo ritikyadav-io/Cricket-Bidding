@@ -96,7 +96,7 @@ function attendance() {
   const count = regulars.length,
     previous = state.previous?.some((p) => regulars.includes(p));
   const controls = `<form><input maxlength="30000" aria-label="Player names" placeholder="New player" required><button class="dark">+ Add player</button></form>
- <div class="quick"><button data-scores class="link">Live scores</button>${button("Import list", "excel", "link")}${button("Paste names", "paste", "link")}${previous ? button("Last lineup", "last", "link") : ""}</div>`;
+ <div class="quick"><button data-weather class="link">Weather</button><button data-scores class="link">Live scores</button>${button("Import list", "excel", "link")}${button("Paste names", "paste", "link")}${previous ? button("Last lineup", "last", "link") : ""}</div>`;
   const rows = regulars
     .map((p, i) => {
       const present = selected.has(p);

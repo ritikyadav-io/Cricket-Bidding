@@ -57,7 +57,7 @@ async function showSchedule(
   } catch (e) {
     if (page === "Plan")
       main.innerHTML =
-        "<h1>Match planner</h1><p>" +
+        "<h1>Match planner</h1><button data-weather>Weather</button><p>" +
         esc(e.message) +
         "</p>" +
         planBtn("Try again", "refresh", "dark") +
@@ -68,7 +68,7 @@ function planView() {
   const p = eventPlan;
   if (!p) {
     if (!schedule) return "<p>Checking the schedule…</p>";
-    return `<div class="pitch"><small>Next Sunday · India</small><h1>${dateTitle(sunday())}</h1><p>Plan the game and collect replies before the toss.</p></div>
+    return `<div class="pitch"><small>Next Sunday · India</small><h1>${dateTitle(sunday())}</h1><p>Plan the game and collect replies before the toss.</p></div><button data-weather class="wide">Check match weather</button>
  ${schedule.role === 2 ? planBtn("Schedule a match", "new", "dark wide") : ""}
  ${schedule.role < 0 ? '<h3>Have a match invite?</h3><p>Open your team’s private link or paste it here to see the list and add your name.</p><input id="planLink" type="url" aria-label="Match invitation" placeholder="Paste invite link">' + planBtn("Open invitation", "visit", "dark wide") + '<a class="access" href="/?panel=1">Organiser sign-in</a>' : "<h3>Upcoming matches</h3>" + (schedule.plans.map((x) => planBtn(dateTitle(x.day) + " →", "visit:" + x.id, "wide")).join("") || "<p>No games scheduled. Ritik can create a match.</p>")}`;
   }
@@ -97,7 +97,7 @@ function planView() {
   const block = (label, list) =>
     `<details ${label === "Coming" ? "open" : ""}><summary>${label} · ${list.length}</summary>${list.map((n, i) => '<div class="row member"><b>' + (i + 1) + ". " + esc(n) + "</b>" + (manager && !p.past ? planBtn("Remove", "drop:" + label + ":" + i) : "") + "</div>").join("") || "<p>No names yet.</p>"}</details>`;
   return `<div class="row">${planBtn("← Schedule", "list")}${planBtn("Refresh", "refresh")}</div>
- <div class="pitch"><small>${status}</small><h1>${dateTitle(p.day)}</h1><p>${matchTime(p)}</p>
+ <div class="pitch"><small>${status}</small><h1>${dateTitle(p.day)}</h1><p>${matchTime(p)}</p><button data-weather>Check weather</button>
  <div class="metrics"><div><b>${attending}/${p.limit}</b>Confirmed</div><div><b>${groups.Maybe.length + p.captains.filter((x) => x === "Maybe").length}</b>Maybe</div><div><b>${groups.Waitlist.length}</b>Waiting</div></div></div>
  <div class="matchCard"><div class="row"><span class="tag">${p.kind}</span><strong class="booking">${p.booking}</strong></div><h3>${esc(p.venue || "Venue to be decided")}</h3>
  ${p.venue ? '<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.venue) + '" target="_blank" rel="noreferrer">View on Maps ↗</a>' : ""}

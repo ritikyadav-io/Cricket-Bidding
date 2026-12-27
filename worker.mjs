@@ -13,6 +13,7 @@ export default {
           },
         },
       );
+    if (path === "/api/weather") return conditions(req.url);
     if (path.startsWith("/api/league/")) return leagueFeed(path.slice(12));
     if (path === "/api/scores") return scores();
     if (
@@ -43,7 +44,7 @@ export default {
         );
       }
     }
-    if (path === "/api/room") {
+    if (path === "/api/room" || path === "/match-sync") {
       try {
         if (
           req.method !== "POST" ||

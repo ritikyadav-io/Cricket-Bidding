@@ -1,4 +1,4 @@
-const key = "prime-v20";
+const key = "prime-v22";
 self.oninstall = (e) =>
   e.waitUntil(
     caches
@@ -13,6 +13,7 @@ self.oninstall = (e) =>
           "live.js",
           "connect.js",
           "alerts.js",
+          "weather.js",
           "kit.js",
           "admin.js",
           "plan.js",
@@ -31,6 +32,7 @@ self.oninstall = (e) =>
   );
 self.onfetch = (e) =>
   e.request.method === "GET" &&
+  new URL(e.request.url).origin === self.location.origin &&
   !/^\/(signin-with-chatgpt|signout-with-chatgpt|callback|api)(\/|$)/.test(
     new URL(e.request.url).pathname,
   ) &&

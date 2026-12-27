@@ -50,47 +50,58 @@ function notice(msg) {
   notice.timer = setTimeout(() => (el.hidden = true), 4000);
 }
 async function request(action, fields = {}) {
-  let res;
-  const safe = ["panel", "read"].includes(action);
-  for (let attempt = 0; attempt <= (safe ? 1 : 0); attempt++) {
-    const ctrl = new AbortController(),
-      deadline = setTimeout(() => ctrl.abort(), 10000);
-    try {
-      res = await fetch(
-        action === "panel" && !attempt ? "/api/team" : "/api/room",
-        action === "panel" && !attempt
-          ? { signal: ctrl.signal, cache: "no-store" }
-          : {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ action, id: roomId, key, ...fields }),
-              signal: ctrl.signal,
-            },
-      );
-      if (
-        attempt === 0 &&
-        safe &&
-        (res.status >= 500 ||
-          !res.headers.get("content-type")?.includes("json"))
-      )
-        continue;
-      break;
-    } catch {
-      if (!attempt && safe) continue;
+  const safe = ["panel", "read", "planRead", "planList"].includes(action);
+  const payload = JSON.stringify({ action, id: roomId, key, ...fields });
+  const ctrl = new AbortController(),
+    deadline = setTimeout(() => ctrl.abort(), 8500);
+  let data;
+  try {
+    const res = await fetch(
+      action === "panel" ? "/api/team" : "/api/room",
+      action === "panel"
+        ? { signal: ctrl.signal, cache: "no-store" }
+        : {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: payload,
+            signal: ctrl.signal,
+          },
+    );
+    if (!res.headers.get("content-type")?.includes("json") || res.status >= 500)
+      throw Error();
+    data = await res.json();
+  } catch {
+    if (!safe)
       throw Error(
-        navigator.onLine === false
-          ? "You’re offline. Reconnect and retry."
-          : ctrl.signal.aborted
-            ? "Server timed out. Check room status before retrying."
-            : "Cannot reach the room server. Open the hosted app in your browser.",
+        "Could not confirm this change. Check for updates before retrying.",
       );
-    } finally {
-      clearTimeout(deadline);
-    }
+    data = await new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open("POST", "/match-sync");
+      x.timeout = 9000;
+      x.setRequestHeader("Content-Type", "application/json");
+      x.responseType = "json";
+      x.onload = () =>
+        x.response
+          ? resolve(x.response)
+          : reject(
+              Error("Server returned HTTP " + x.status + ". Reload and retry."),
+            );
+      x.onerror = () =>
+        reject(
+          Error(
+            navigator.onLine === false
+              ? "Offline. Reconnect to sync."
+              : "Both connection attempts failed. Check browser network permissions or try another connection.",
+          ),
+        );
+      x.ontimeout = () =>
+        reject(Error("Connection timed out. Retry when your signal improves."));
+      x.send(payload);
+    });
+  } finally {
+    clearTimeout(deadline);
   }
-  if (!res.headers.get("content-type")?.includes("json"))
-    throw Error("Live server unavailable. Open the hosted app.");
-  const data = await res.json();
   if (data.error) throw Error(data.error);
   return data;
 }

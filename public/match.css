@@ -648,3 +648,4 @@ main summary {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+.attendance .quick{flex-wrap:wrap;gap:2px 15px}.attendance .quick .link{min-height:42px}#forecast .wide{margin:5px 0}#extraScores a{overflow-wrap:anywhere}

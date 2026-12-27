@@ -166,6 +166,111 @@
   let timer;
   const link =
     '<a class="access" href="https://www.espncricinfo.com/live-cricket-score" target="_blank" rel="noopener">All matches on ESPNcricinfo ↗</a>';
+  const aliases = {
+    csk: "chennai super kings",
+    rcb: "royal challengers bengaluru",
+    mi: "mumbai indians",
+    kkr: "kolkata knight riders",
+    dc: "delhi capitals",
+    gt: "gujarat titans",
+    srh: "sunrisers hyderabad",
+    rr: "rajasthan royals",
+    lsg: "lucknow super giants",
+    pbks: "punjab kings",
+    ind: "india",
+    aus: "australia",
+    nz: "new zealand",
+    sa: "south africa",
+    eng: "england",
+    pak: "pakistan",
+    wi: "west indies",
+    sl: "sri lanka",
+    st: "sydney thunder",
+    mr: "melbourne renegades",
+  };
+  const clean = (s) =>
+    s
+      .toLowerCase()
+      .replace(/bangalore/g, "bengaluru")
+      .replace(/[^a-z0-9]/g, "");
+  let searchTimer;
+  const feeds = new Map();
+  async function filterScores() {
+    clearTimeout(searchTimer);
+    const input = $("#findScore"),
+      extra = $("#extraScores");
+    if (!input || !extra) return;
+    const raw = input.value.trim(),
+      term = clean(raw),
+      q = clean(aliases[term] || term);
+    let found = 0;
+    for (const card of $("#scoreFeed").querySelectorAll("article")) {
+      card.hidden = !clean(
+        card.querySelector("h3")?.textContent ||
+          [...card.querySelectorAll("b")].map((b) => b.textContent).join(" "),
+      ).includes(q);
+      if (!card.hidden) found++;
+    }
+    extra.replaceChildren();
+    if (!term || found) return;
+    extra.textContent = "Checking other competitions…";
+    searchTimer = setTimeout(async () => {
+      const results = await Promise.all(
+        [...$("#competition").options].slice(1).map(async (o) => {
+          const cached = feeds.get(o.value);
+          if (cached && Date.now() - cached.at < 120000) return cached;
+          try {
+            const res = await fetch("/api/league/" + o.value, {
+              signal: AbortSignal.timeout(8000),
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            feeds.set(o.value, data);
+            return data;
+          } catch {}
+        }),
+      );
+      if (
+        !input.isConnected ||
+        input.value.trim() !== raw ||
+        !extra.textContent
+      )
+        return;
+      extra.innerHTML =
+        results
+          .flatMap(
+            (d) =>
+              d?.games
+                ?.filter((g) =>
+                  clean(
+                    g.name + " " + g.teams.map((t) => t.name).join(" "),
+                  ).includes(q),
+                )
+                .map(
+                  (g) =>
+                    "<article><small>" +
+                    esc(d.league) +
+                    " · " +
+                    esc(g.status) +
+                    " · " +
+                    esc(new Date(g.date).toLocaleDateString()) +
+                    "</small><h3>" +
+                    g.teams
+                      .map((t) => esc(t.name) + " " + esc(t.score || ""))
+                      .join(" v ") +
+                    '</h3><a target="_blank" rel="noopener" href="https://www.espncricinfo.com/ci/engine/match/' +
+                    encodeURIComponent(g.id) +
+                    '.html">Full scorecard ↗</a></article>',
+                ) || [],
+          )
+          .join("") ||
+        "<p>No current listing for <b>" +
+          esc(raw) +
+          '</b> in available feeds.</p><a target="_blank" rel="noopener" href="https://www.espncricinfo.com/search?q=' +
+          encodeURIComponent(aliases[term] || raw) +
+          '">Search ESPNcricinfo ↗</a>';
+    }, 350);
+  }
   async function refresh() {
     const target = $("#scoreFeed");
     if (!target || !modal.open) return;
@@ -265,12 +370,14 @@
     } catch {
       target.innerHTML =
         "<p>Live feed unavailable. Open the scorecards below.</p>";
+    } finally {
+      if (target.isConnected) filterScores();
     }
   }
   document.addEventListener("click", (e) => {
     if (!e.target.closest("[data-scores]")) return;
     modal.innerHTML =
-      '<div class="row"><h1>Live scores</h1><button id="exitScores">Close</button></div><select id="competition" aria-label="Competition"><option value="">All matches · ESPNcricinfo</option><option value="8048">IPL · India</option><option value="8044">Big Bash League · Australia</option><option value="8604">ICC Men’s T20 World Cup</option><option value="8674">ICC Women’s Championship</option><option value="8653">Bangladesh Premier League</option><option value="8660">National T20 Cup</option></select><input type="search" id="findScore" placeholder="Find a team" aria-label="Find a team"><div id="scoreFeed" class="scores"><p>Checking fixtures…</p></div>' +
+      '<div class="row"><h1>Live scores</h1><button id="exitScores">Close</button></div><select id="competition" aria-label="Competition"><option value="">All matches · ESPNcricinfo</option><option value="8048">IPL · India</option><option value="8044">Big Bash League · Australia</option><option value="8604">ICC Men’s T20 World Cup</option><option value="8674">ICC Women’s Championship</option><option value="8653">Bangladesh Premier League</option><option value="8660">National T20 Cup</option></select><input type="search" id="findScore" placeholder="Find a team" aria-label="Find a team"><div id="extraScores" class="scores" aria-live="polite"></div><div id="scoreFeed" class="scores"><p>Checking fixtures…</p></div>' +
       link;
     $("#competition").onchange = () => {
       $("#findScore").value = "";
@@ -278,12 +385,7 @@
       refresh();
     };
     $("#exitScores").onclick = () => modal.close();
-    $("#findScore").oninput = (e) => {
-      for (const row of modal.querySelectorAll("article"))
-        row.hidden = !row.textContent
-          .toLowerCase()
-          .includes(e.target.value.toLowerCase());
-    };
+    $("#findScore").oninput = filterScores;
     modal.showModal();
     refresh();
     timer = setInterval(() => {
