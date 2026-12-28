@@ -18,7 +18,7 @@
    joining=true;
    btn.disabled=true;
    btn.textContent="Connecting…";
-   let joiningRoom;
+   let joiningRoom,deadline;
    try{
      const call=btn.dataset.meeting;
      if(!window.LivekitClient)await script("https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.js","sha384-RtOlK4yIs0igOyDOXqsZv9jMSnZaEJZKgRXXKIIDZcJgjRbBWyNcL2bhN6x4KFrA");
@@ -48,15 +48,23 @@
       .on(ev.ParticipantConnected,count).on(ev.ParticipantDisconnected,count)
       .on(ev.Disconnected,()=>{if(active===r){active=null;box.remove()}});
      r.on(ev.Reconnecting,()=>box.querySelector("b").textContent="Reconnecting…").on(ev.Reconnected,count);
-     await r.connect(url,token,{websocketTimeout:9000,peerConnectionTimeout:12000,maxRetries:1});
+     await Promise.race([
+       r.connect(url,token,{websocketTimeout:9000,peerConnectionTimeout:12000,maxRetries:1}),
+       new Promise((_,reject)=>{deadline=setTimeout(()=>reject(new Error("Call timeout")),20000)})
+     ]);
      if(active!==r)return r.disconnect();
      count();box.querySelectorAll("button").forEach(b=>b.disabled=false);
      box.scrollIntoView({block:"nearest"});
    }catch{
      if(active===joiningRoom)leave();
-     if(btn.isConnected)notice("Call connection failed. Try again or open the backup meeting.");
+     const current=document.querySelector("[data-meeting]");
+     if(current?.dataset.meeting===btn.dataset.meeting){
+       const backup=current.nextElementSibling;
+       if(backup?.matches("details"))backup.open=true;
+       notice("Call connection failed. Try again or open the backup meeting.");
+     }
    }
-   finally{joining=false;btn.disabled=false;btn.textContent="Join call"}
+   finally{clearTimeout(deadline);joining=false;btn.disabled=false;btn.textContent="Join call"}
  }
  async function media(btn){
   const r=active;if(!r)return;
