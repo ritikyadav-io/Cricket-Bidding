@@ -18,7 +18,7 @@ function tabs() {
   $("aside").innerHTML = ["Play", "Plan", "Roster", "Kit", "Cup", "Rivalry"]
     .map((t) =>
       button(
-        { Roster: "Players", Rivalry: "Results" }[t] || t,
+        { Cup: "Rush", Roster: "Players", Rivalry: "Results" }[t] || t,
         "tab-" + t,
         t === page ? "active" : "",
       ),

@@ -20,6 +20,7 @@ const types = {
   webp: "image/webp",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   woff2: "font/woff2",
+  mp3: "audio/mpeg",
   ttf: "font/ttf",
   webmanifest: "application/manifest+json",
 };

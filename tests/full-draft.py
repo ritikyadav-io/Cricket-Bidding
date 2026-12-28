@@ -62,17 +62,11 @@ with sync_playwright() as pw:
     f.locator("#boardBack").tap()
     expect(f.locator("#tools .bench")).to_have_count(20)
     f.locator("[data-cup=open]").tap()
-    f.locator("[data-cup=solo]").tap()
-    for i in range(2):
-        f.locator("[data-cup=bowl]").tap()
-        f.locator('[data-cup="0"]').tap()
-    f.locator("[data-cup=post]").tap()
-    expect(f.locator("#cupTable .row")).to_have_count(1)
+    f.frame_locator("iframe[title='Gully Rush']").locator("nav button").first.tap()
     f.locator("[data-cup=close]").tap()
     b.locator("[data-cup=open]").tap()
-    expect(b.locator("#cupTable .row")).to_have_count(1)
     b.locator("[data-cup=close]").tap()
-    print("Cup game and room leaderboard passed",flush=True)
+    print("Gully Rush opening and closing passed",flush=True)
     f.locator("[data-cup=open]").tap()
     for p in (h,a,b,f):
         p.evaluate("""()=>{window.tossSeen=[];new MutationObserver(m=>m.forEach(v=>v.addedNodes.forEach(n=>{if(n.classList?.contains('reveal'))tossSeen.push(n.innerText)}))).observe(document.body,{childList:true})}""")
@@ -126,7 +120,7 @@ with sync_playwright() as pw:
         if i==0:
             waiting=(a,b)[1-first]
             waiting.locator('[data-cup=open]').tap()
-            waiting.locator('[data-cup=solo]').tap()
+            waiting.frame_locator("iframe[title='Gully Rush']").locator('nav button').first.tap()
         if i==1:
             expect(p.locator('#action')).not_to_be_visible()
             print("Captain returned to draft automatically",flush=True)

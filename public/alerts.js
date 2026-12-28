@@ -90,7 +90,7 @@
           "</div>"
         : control("start", "Group video call")) +
       control("settings", "Alerts & privacy") +
-      "<button data-cup='open'>Pocket Cup</button><button data-scores>Scores</button>";
+      "<button data-cup='open'>Gully Rush</button><button data-scores>Scores</button>";
   };
   async function poll() {
     const id = localStorage.recentDraft;

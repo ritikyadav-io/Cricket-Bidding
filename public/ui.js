@@ -1,5 +1,16 @@
 if("scrollRestoration" in history)history.scrollRestoration="manual";
 const intro=document.getElementById("intro");
+const splashSound=new Audio("intro.mp3");
+const soundToggle=document.createElement("button");
+soundToggle.textContent="Play sound";
+soundToggle.style.cssText="position:absolute;bottom:4%;left:50%;transform:translateX(-50%);z-index:5;background:#061525cc;color:white;border:1px solid #ffffff66;border-radius:22px;padding:10px 18px;pointer-events:auto";
+intro.append(soundToggle);
+soundToggle.onclick=()=>{
+  if(splashSound.paused)splashSound.play().catch(()=>soundToggle.hidden=true);
+  else splashSound.pause();
+};
+splashSound.onplaying=()=>soundToggle.textContent="Mute";
+splashSound.onpause=()=>soundToggle.textContent="Play sound";
 document.body.classList.add("introducing");
 const launchElements=[...document.querySelectorAll("header,main,aside,footer,#live")];
 launchElements.forEach(el=>el.inert=true);
@@ -13,6 +24,7 @@ if(!portrait.naturalWidth){
   else portrait.onerror=retryPortrait;
 }
 setTimeout(()=>{
+  splashSound.pause();
   intro.remove();
   scrollTo(0,0);
   launchElements.forEach(el=>el.inert=false);
