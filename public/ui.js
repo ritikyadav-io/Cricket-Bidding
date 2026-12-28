@@ -23,13 +23,22 @@ if(!portrait.naturalWidth){
   if(portrait.complete)retryPortrait();
   else portrait.onerror=retryPortrait;
 }
-setTimeout(()=>{
+const directRoom=/^#[dmwo][A-Za-z0-9_-]{22}/.test(location.hash);
+const stylesReady=Promise.all([...document.querySelectorAll('link[rel=stylesheet]')].map(link=>
+  link.media==='all'?null:new Promise(resolve=>{
+    link.addEventListener('load',resolve,{once:true});
+    link.addEventListener('error',resolve,{once:true});
+    setTimeout(resolve,7000);
+  })
+));
+setTimeout(async()=>{
+  await stylesReady;
   splashSound.pause();
   intro.remove();
   scrollTo(0,0);
   launchElements.forEach(el=>el.inert=false);
   document.body.classList.remove("introducing");
-},/^#[dmwo][A-Za-z0-9_-]{22}/.test(location.hash)?0:7000);
+},directRoom?0:Math.max(0,7000-performance.now()+(performance.getEntriesByType("navigation")[0]?.responseStart||0)));
 const menuButton = document.getElementById("menu");
 const drawer = document.getElementById("drawer");
 const installer = document.getElementById("installer");
@@ -140,7 +149,10 @@ function offerInstall() {
   sessionStorage.installOffered = "yes";
   installButton.click();
 }
-setTimeout(offerInstall, 8500);
+// Never interrupt someone who has started selecting players.
+let interacted=false;
+for(const event of ["pointerdown","keydown","scroll"])window.addEventListener(event,()=>{interacted=true},{once:true,passive:true});
+setTimeout(()=>{if(!interacted&&!intro.isConnected)offerInstall()},12000);
 installer.addEventListener("close", () => {
   sessionStorage.installOffered = "yes";
 });

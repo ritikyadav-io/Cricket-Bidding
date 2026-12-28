@@ -123,7 +123,7 @@ function lobbyBoard(r, available, lists) {
     : status;
   let controls = "";
   if (r.role === 2 && !r.result)
-    controls += r.linkRoom ? '<div class="invites"><b>Send each captain their own private link</b>'+grid(act("Dariya link","dariya","dark")+act("Mishra link","mishra","dark"))+act("Watch link","watch","wide")+'</div>' : grid(
+    controls += r.linkRoom ? '<div class="invites"><b>Send each captain their own link. Share Watch with everyone else.</b>'+grid(act("Dariya link","dariya","dark")+act("Mishra link","mishra","dark"))+act("Watch link","watch","wide")+'</div>' : grid(
       act("Bidders link", "captain", "dark") + act("Watch link", "watch"),
     );
   if (r.role===2 && r.picks.length && (!r.phase||r.phase==="locked")) controls+=act("Undo last pick","rollback","link");
@@ -414,7 +414,18 @@ function openRoom() {
   $("aside").hidden = true;
   $("#menu").hidden = true;
   main.innerHTML =
-    '<div id="voice"></div><div id="audios"></div><div id="board"></div><div id="groupCall"></div><div id="calls"></div><details id="discussion"><summary>Room chat</summary><div id="messages" role="log"></div><button class="link" data-note="record">Record voice message</button><div id="notePlayer"></div><form id="talk"><input id="message" maxlength="250" aria-label="Chat message" placeholder="Share a thought" required><button class="dark">Send</button></form></details><div id="tools"></div>';
+    '<div class="roomShortcuts"><button id="openChat">Chat</button><button id="openCall">Video call</button></div><div id="voice"></div><div id="audios"></div><div id="board"></div><div id="groupCall"></div><div id="calls"></div><details id="discussion"><summary>Room chat</summary><div id="messages" role="log"></div><button class="link" data-note="record">Record voice message</button><div id="notePlayer"></div><form id="talk"><input id="message" maxlength="250" aria-label="Chat message" placeholder="Share a thought" required><button class="dark">Send</button></form></details><div id="tools"></div>';
+  $("#openChat").onclick=()=>{
+    $("#discussion").open=true;
+    $("#message").focus({preventScroll:true});
+    $("#discussion").scrollIntoView({block:"center"});
+  };
+  $("#openCall").onclick=()=>{
+    const call=$("#groupCall");
+    const start=call.querySelector("[data-social=start]");
+    if(start)start.click();
+    else call.scrollIntoView({block:"center"});
+  };
   $("#discussion").ontoggle = () => {
     if ($("#discussion").open)
       $("#messages").scrollTop = $("#messages").scrollHeight;
@@ -423,14 +434,23 @@ function openRoom() {
     e.preventDefault();
     e.stopPropagation();
     const field = $("#message");
-    const sent = field.value;
+    const sent = field.value.trim();
+    if(!sent||field.form.dataset.busy)return;
+    const form=field.form;
+    form.dataset.busy="yes";
+    form.querySelector("button").disabled=true;
+    try {
     if (
       await sync("chat", {
         message: sent,
         name: sessionStorage.fan || localStorage.chatAlias || "Guest",
       })
     )
-      if (field.value === sent) field.value = "";
+      if (field.value.trim() === sent) field.value = "";
+    } finally {
+      delete form.dataset.busy;
+      form.querySelector("button").disabled=false;
+    }
   };
   live.innerHTML =
     '<div class="row"><b id="status">Connecting…</b>' +
@@ -633,6 +653,7 @@ async function sync(action = "read", fields = {}) {
       (r.role < 0 ? "Spectator" : r.role === 2 ? (r.linkRoom?"Organiser":"Main admin") : teams[r.role]);
     const log = $("#messages");
     if (lastChat !== JSON.stringify(r.chat)) {
+      const atBottom=log.scrollHeight-log.clientHeight-log.scrollTop<48;
       lastChat = JSON.stringify(r.chat);
       log.innerHTML =
         r.chat
@@ -659,7 +680,8 @@ async function sync(action = "read", fields = {}) {
           )
           .join("") || "<p>Start the conversation.</p>";
       $("#discussion summary").textContent = "Room chat · " + r.chat.length;
-      log.scrollTop = log.scrollHeight;
+      if(atBottom)log.scrollTop = log.scrollHeight;
+      $("#openChat").textContent="Chat"+(r.chat.length?" · "+r.chat.length:"");
     }
     if (!timer)
       timer = setInterval(() => {
@@ -735,12 +757,15 @@ document.addEventListener("click", async (e) => {
     if (modal.open) modal.close();
     if (busy || watching || e.target.disabled) return;
     e.target.disabled = true;
+    const label=e.target.textContent;
+    e.target.textContent="Creating room…";
     try {
       await sync("create", { lobby:true,linkRoom:true,access:crypto.randomUUID(),players:[...state.players] });
     } catch (err) {
       notice(err.message);
     } finally {
       e.target.disabled = false;
+      e.target.textContent=label;
     }
     return;
   }
@@ -880,7 +905,9 @@ document.addEventListener("click", async (e) => {
       $("#inviteURL").select();
     }
   } else if (id === "send")
-    navigator.share({ url: $("#inviteURL").value }).catch(() => {});
+    navigator.share({ title:"Prime Draft",text:modal.querySelector("h1").textContent+" · Open to join",url: $("#inviteURL").value }).catch(error=>{
+      if(error.name!=="AbortError")notice("Sharing unavailable. Tap Copy link instead.");
+    });
   else if (id === "leave") location.replace("./");
   else if (id === "end") {
     modal.innerHTML =

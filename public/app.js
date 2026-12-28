@@ -127,7 +127,7 @@ function attendance() {
   return `<div class="attendance">
  <div class="row"><h1>Who's playing?</h1><span class="count">${players.length + 2} in</span></div>
  ${pausedGame ? '<div class="savedRound"><span>Saved · '+["","Toss","Draft","Squads"][pausedGame.stage]+'</span>'+button("Resume","resumeGame","link")+'</div>':""}
- <p>Dariya and Mishra are in. Tap a name to add or remove it.</p>
+ <p>Both captains are in. Pick at least two more players, then create a live room or toss on one phone.</p>
  ${
    count
      ? `<div class="checkTabs" aria-label="Filter regulars">${[
@@ -148,10 +148,11 @@ function attendance() {
  <div class="row">${button("Edit regulars", "tab-Roster", "link")}${button("Share attendance", "roll", "link")}</div>`
      : '<p class="accessNote">Add or import names below to start a room.</p>'
  }
- <button class="wide dark" data-live="lobby" ${players.length < 2 ? "disabled" : ""}>Create live room · ${players.length} players</button>
- <p>Send a private link to each captain and one watch link to everyone else. No login needed.</p>
  ${controls}</div>
- ${footer(size() + " a side" + (odd ? " + 1 shared" : ""), "next", "One phone · Toss", players.length < 2 || (odd && !shared))}`;
+ <footer class="chooseMode"><div>
+ <button data-action="next" ${players.length<2||(odd&&!shared)?"disabled":""}>One phone</button>
+ <button class="primary" data-live="lobby" ${players.length<2?"disabled":""}>Create live room →</button>
+ </div></footer>`;
 }
 function medallion(face = 0) {
   return `<div class="arena" aria-label="${face ? "Tails" : "Heads"}"><div class="token ${face ? "tail" : ""}">

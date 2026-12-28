@@ -11,14 +11,23 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#121a30" />
+    <meta name="theme-color" content="#051424" />
+    <style>
+      html,body{margin:0;background:#051424}
+      #intro{position:fixed;inset:0;z-index:99999;background:#051424;color:white;text-align:center;overflow:hidden}
+      #intro img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 33%}
+      #intro strong,#intro .duel{position:absolute;left:0;width:100%;font:bold italic 6vw system-ui}
+      #intro strong{top:6%}
+      #intro .duel{bottom:17%;display:flex;justify-content:space-evenly}
+      #intro small{display:block;font-size:.52em}
+    </style>
     <title>Prime Draft • Cricket</title>
     <link rel="preload" href="https://prime-duel-cricket-726.lustrousbegonia8.chatgpt.site/rivals.webp" as="image" referrerpolicy="no-referrer" fetchpriority="high" />
     <link rel="manifest" href="app.webmanifest" />
-    <link rel="apple-touch-icon" href="192.png" />
-    <link rel="icon" href="192.png" />
-    <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="match.css" />
+    <link rel="apple-touch-icon" href="prime-192.png" />
+    <link rel="icon" href="prime-192.png" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="style.css" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="match.css" />
     <script defer src="ui.js"></script>
     <script defer src="regulars.js"></script>
     <script defer src="features.js"></script>
@@ -34,7 +43,7 @@
     <script defer src="admin.js"></script>
 <script defer src="plan.js"></script>
   </head>
-  <body>
+  <body style="margin-inline:auto">
     <div id="intro" aria-label="Prime Dariya vs Prime Mishra">
       <img src="https://prime-duel-cricket-726.lustrousbegonia8.chatgpt.site/rivals.webp" alt="Dariya on the left and Mishra holding his phone on the right" referrerpolicy="no-referrer" fetchpriority="high">
       <strong>PRIME DRAFT</strong>

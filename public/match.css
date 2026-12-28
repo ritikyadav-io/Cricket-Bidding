@@ -823,3 +823,8 @@ footer{padding-bottom:max(10px,env(safe-area-inset-bottom))}
 #conference [data-media=leave]{background:#ae3043;color:white}
 #talk input{min-width:0;font-size:16px}
 #discussion{scroll-margin-top:100px}
+.chooseMode div,.roomShortcuts{display:grid;grid-template-columns:2fr 3fr;gap:8px}
+.chooseMode button,.roomShortcuts button{min-width:0;padding:10px 4px;font-size:clamp(13px,3.8vw,16px);min-height:46px}
+.chooseMode button:first-child{color:white;background:#294458}
+.roomShortcuts{grid-template-columns:1fr 1fr;margin-bottom:8px}
+.roomShortcuts button{color:#123d37;background:#e1eee7}

@@ -88,7 +88,7 @@ with sync_playwright() as pw:
     assert f.evaluate("[match.caller,match.call,match.face,match.first]")==outcome
     expect(f.locator(".reveal")).to_have_count(0)
     print("20 names, two private links, spectator link and toss passed",flush=True)
-    f.locator("#discussion summary").tap()
+    f.locator("#openChat").tap()
     f.locator("#message").fill("Good luck both teams")
     f.locator("#talk button").tap()
     expect(h.locator("#messages")).to_contain_text("Good luck both teams")

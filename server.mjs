@@ -91,8 +91,17 @@ const server = createServer(async (req, res) => {
           ";"
         : await readFile(new URL("./public/" + file, import.meta.url));
     if(file==="index.html"){
-      try { bytes=embedPoster(bytes,await poster()); }
+      // A slow poster host must not hold the entire first page for eight seconds.
+      // The original markup can fetch the artwork while scripts load.
+      let timer;
+      try {
+        const image=await Promise.race([
+          poster(), new Promise(resolve=>{timer=setTimeout(resolve,900)})
+        ]);
+        if(image)bytes=embedPoster(bytes,image);
+      }
       catch { console.warn("Using the browser poster URL. Set PRIME_POSTER for offline startup."); }
+      finally { clearTimeout(timer); }
     }
     res.writeHead(200, {
       "Content-Type": types[file.split(".").pop()],
