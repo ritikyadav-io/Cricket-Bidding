@@ -45,14 +45,17 @@ with sync_playwright() as pw:
     expect(h.locator("main")).to_contain_text("Practice Ground")
     h.locator("[data-action=tab-Play]").tap()
     print("Planner save and refresh passed",flush=True)
+    h.close()
+    h=client(browser,-1,base)
     expect(h.locator(".people button")).to_have_count(20)
     h.locator("[data-action=all]").tap()
     tap(h,"lobby")
-    bidders=invite(h,"captain")
-    watch=invite(h,"watch")
-    assert "&captain=" in bidders and "&captain=" not in watch
-    a,b,f=[client(browser,role,bidders if role!=-1 else watch) for role in (0,1,-1)]
-    tap(a,"accept");tap(b,"accept")
+    links=[invite(h,name) for name in ["dariya","mishra","watch"]]
+    assert len(set(links))==3 and all(len(url.split("#")[1])<=46 for url in links)
+    a,b,f=[client(browser,-1,url) for url in links]
+    for page,role in zip([a,b,f],[0,1,-1]):
+        page.wait_for_function("role=>match?.role===role",arg=role)
+        assert not page.locator("#seatLogin").count()
     expect(f.locator("#tools .bench")).to_have_count(20)
     f.locator("#groupCall [data-scores]").tap()
     expect(f.locator("#scorePage")).to_be_visible()
@@ -90,7 +93,7 @@ with sync_playwright() as pw:
     expect(f.locator(".reveal")).to_contain_text("TOSS REPLAY")
     assert f.evaluate("[match.caller,match.call,match.face,match.first]")==outcome
     expect(f.locator(".reveal")).to_have_count(0)
-    print("20 names, shared captain link, spectator link and toss passed",flush=True)
+    print("20 names, two private links, spectator link and toss passed",flush=True)
     f.locator("#discussion summary").tap()
     f.locator("#message").fill("Good luck both teams")
     f.locator("#talk button").tap()

@@ -111,9 +111,8 @@
       home.hidden = false;
       home.innerHTML =
         (h ? heading(h) + join(h) : "") +
-        '<a class="access" href="/#watch=' +
-        id +
-        suffix +
+        '<a class="access" href="/' +
+        (r.linkRoom && /^#[dmo][a-zA-Z0-9_.-]+$/.test(access||"") ? access : "#watch="+id+suffix) +
         '">Open recent room · ' +
         r.chat.length +
         " messages</a>" +

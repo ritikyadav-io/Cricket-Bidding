@@ -4,16 +4,20 @@ document.body.classList.add("introducing");
 const launchElements=[...document.querySelectorAll("header,main,aside,footer,#live")];
 launchElements.forEach(el=>el.inert=true);
 const portrait=intro.querySelector("img");
-if(!portrait.naturalWidth)portrait.onerror=()=>{
+function retryPortrait(){
   portrait.onerror=null;
   portrait.src=new URL("rivals.webp",document.baseURI).href;
-};
+}
+if(!portrait.naturalWidth){
+  if(portrait.complete)retryPortrait();
+  else portrait.onerror=retryPortrait;
+}
 setTimeout(()=>{
   intro.remove();
   scrollTo(0,0);
   launchElements.forEach(el=>el.inert=false);
   document.body.classList.remove("introducing");
-},7000);
+},/^#[dmwo][A-Za-z0-9_-]{22}/.test(location.hash)?0:7000);
 const menuButton = document.getElementById("menu");
 const drawer = document.getElementById("drawer");
 const installer = document.getElementById("installer");

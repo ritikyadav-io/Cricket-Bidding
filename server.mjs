@@ -1,3 +1,4 @@
+import {relay} from "./room-relay.mjs";
 import {poster,embedPoster} from "./poster.mjs";
 import { WebSocketServer } from "ws";
 import {
@@ -23,6 +24,7 @@ const types = {
   webmanifest: "application/manifest+json",
 };
 const server = createServer(async (req, res) => {
+  if ((process.env.VERCEL || process.env.PRIME_RELAY==="1") && await relay(req,res))return;
   if (req.url.startsWith("/api/weather?")) {
     const result = await conditions(new URL(req.url, "http://localhost"));
     res.writeHead(result.status, Object.fromEntries(result.headers));

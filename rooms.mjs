@@ -72,7 +72,7 @@ function voiceAction(r, m, role) {
       id: uuid(),
       label:
         role === 2
-          ? "Main admin"
+          ? (r.linkRoom?"Organiser":"Main admin")
           : role >= 0
             ? teams[role]
             : "Fan · " + (text(m.name, 22) ? m.name.trim() : "Guest"),
@@ -254,7 +254,7 @@ export function update(r, m, actor) {
         id: uuid(),
         name:
           role === 2
-            ? "Main admin"
+            ? (r.linkRoom?"Organiser":"Main admin")
             : role >= 0
               ? teams[role]
               : "Fan · " + m.name.trim(),
@@ -305,7 +305,7 @@ export function update(r, m, actor) {
             role < 0
               ? "Fan · " + (text(m.name, 22) ? m.name : "Guest")
               : role === 2
-                ? "Main admin"
+                ? (r.linkRoom?"Organiser":"Main admin")
                 : teams[role],
           message: m.message.trim(),
           cupScore:
@@ -405,16 +405,11 @@ export function update(r, m, actor) {
 }
 const memory = new Map();
 export async function room(m, db, actor) {
-  if (actor) {
-    if (m.action === "create")
-      requireThat(
-        actor.role === 2 || (actor.role === m.host && actor.role >= 0),
-        "Sign in with your captain account.",
-      );
-    if (!["read", "chat", "voice", "huddle", "dismissCall"].includes(m.action))
-      requireThat(actor.role >= 0, "Admin sign-in required.");
-    if (m.action === "pick")
-      requireThat(actor.role === 0 || actor.role === 1, "Captains only.");
+  const linkCreate=m.action==="create" && m.lobby===true && m.linkRoom===true;
+  if(linkCreate){
+    requireThat(typeof m.access==="string" && /^[a-f0-9-]{36}$/.test(m.access),"Refresh to create a secure invitation.");
+  }else if(actor && m.action==="create"){
+    requireThat(actor.role===2 || (actor.role===m.host && actor.role>=0),"Sign in with your captain account.");
   }
   const create = m.action === "create";
   const op =
@@ -422,7 +417,7 @@ export async function room(m, db, actor) {
     /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(m.requestId)
       ? m.requestId
       : null;
-  const retryCreate = create && m.lobby === true && actor?.role === 2 && op;
+  const retryCreate = create && m.lobby === true && (actor?.role === 2 || linkCreate) && op;
   const id = create ? retryCreate || uuid() : m.id;
   requireThat(text(id, 40), "Invalid room.");
   const now = Date.now();
@@ -457,7 +452,7 @@ export async function room(m, db, actor) {
     const lobby = create && m.lobby === true && !row;
     if (lobby)
       requireThat(
-        actor?.role === 2,
+        linkCreate || actor?.role === 2,
         "Only the main admin can create a live draft.",
       );
     const r =
@@ -488,7 +483,19 @@ export async function room(m, db, actor) {
         shared: "",
       });
 
-    if (create && actor && !row) {
+    if(linkCreate && !row){
+      r.linkRoom=true;
+      r.keys=[uuid(),uuid(),m.access];
+      r.created=now;
+    }
+    if(create && row)requireThat(Boolean(r.linkRoom)===linkCreate && (!linkCreate || r.keys[2]===m.access),"Start a fresh room.");
+    const seat=r.linkRoom && typeof m.access==="string" ? r.keys.indexOf(m.access) : -1;
+    const acting=r.linkRoom ? {role:seat} : actor;
+    if(!create && acting && !["read","chat","voice","huddle","dismissCall"].includes(m.action)){
+      requireThat(acting.role>=0,r.linkRoom?"Use the private link for your seat.":"Admin sign-in required.");
+      if(m.action==="pick")requireThat([0,1].includes(acting.role),"Captains only.");
+    }
+    if (create && actor && !row && (!linkCreate || actor.role===2)) {
       r.official = true;
       r.created = now;
     }
@@ -498,15 +505,15 @@ export async function room(m, db, actor) {
     );
     const event =
       op && r.lobby && !create && m.action !== "read"
-        ? [actor?.role, m.action, op].join(":")
+        ? [acting?.role, m.action, op].join(":")
         : null;
     const repeated = !!(
       (create && row) ||
       (event && r.applied?.includes(event))
     );
     const role = create
-      ? (actor?.role ?? r.host)
-      : update(r, repeated ? { ...m, action: "read" } : m, actor);
+      ? (acting?.role ?? r.host)
+      : update(r, {...m, ...(r.linkRoom?{ticket:r.bidToken,manage:seat===2}:{}),action:repeated?"read":m.action}, acting);
     const write = m.action !== "read" && !repeated;
     const version = (row?.version || 0) + Number(write);
     if (write) {
@@ -569,12 +576,13 @@ export async function room(m, db, actor) {
       version,
       waiting: !!invite,
       turn: r.lobby && (r.first === null || r.phase) ? null : turn(r),
-      canJoin: r.lobby
+      captainLinks:r.linkRoom && role===2 ? keys.slice(0,2) : undefined,
+      canJoin: r.linkRoom ? [0,1].includes(seat) && !r.seats[seat] : r.lobby
         ? [0, 1].includes(actor?.role) &&
           m.ticket === bidToken &&
           !r.seats[actor.role]
         : !!actor && !!invite && actor.role === 1 - r.host,
-      ticket: r.lobby
+      ticket: r.linkRoom ? undefined : r.lobby
         ? role === 2
           ? bidToken
           : undefined
@@ -585,7 +593,7 @@ export async function room(m, db, actor) {
               : null
             : invite
           : undefined,
-      key: !actor && (create || m.action === "join") ? keys[role] : undefined,
+      key: !acting && (create || m.action === "join") ? keys[role] : undefined,
     };
   }
   throw Object.assign(Error("Room busy. Try again."), { publicMessage: true });

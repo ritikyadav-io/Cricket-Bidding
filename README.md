@@ -16,8 +16,8 @@ Open http://localhost:3000. Set PORT to change the port. To invite friends, open
 ## Match day
 
 1. Add names, paste a list, or import an .xlsx list with a Name column under Play. The captains are already included. A suffix such as +4 adds four numbered guests.
-2. The main admin selects **Create live room** on the hosted site. Send **Bidders link** privately to both captains. Share **Watch link** with spectators. Everyone in the room can chat. Each room has new random links and a 30-day window.
-3. Both captains sign in with their own approved accounts and join. Either can call heads or tails once both seats are filled. The first valid call wins any race. Everyone sees the same toss and can tap **Replay toss** without changing who picks first. The server alternates picks. For odd attendance, the captain on turn may choose one common player without spending a pick. Otherwise the last remaining player automatically joins both teams.
+2. Anyone can select players and tap **Create live room** without signing in. Send each captain their own private link. Anyone holding that link can control that team. Share only the **Watch** link with spectators. Everyone can chat.
+3. Opening an invitation joins the assigned role directly. Either can call heads or tails once both seats are filled. The first valid call wins any race. Everyone sees the same toss and can tap **Replay toss** without changing who picks first. The server alternates picks. For odd attendance, the captain on turn may choose one common player without spending a pick. Otherwise the last remaining player automatically joins both teams.
 4. Both teams lock as soon as the pool is exhausted. A captain or the main admin starts the match and taps **End match** after play. Select the winner or tie and enter the ground booking start and end in IST. Saving returns the recorder to Play. Other participants can review the result before going home.
 5. Official outcomes appear in Admin. Devices that see the result also save a local copy under Results. Use **One phone** for a separate offline game with local picks, trades and a poster.
 
@@ -25,7 +25,7 @@ Open http://localhost:3000. Set PORT to change the port. To invite friends, open
 
 The hosted Worker reads platform-authenticated identity headers and compares email addresses against the private PRIME_ADMINS setting, a JSON array in Dariya, Mishra, main admin order. PRIME_SQUAD contains the default names. Never expose either setting in public assets. The main admin can manage shared additions, close rooms and correct official results. A correction preserves the last previous result on the server. The admin dashboard covers the latest 100 hosted rooms. Local results are separate.
 
-The standalone Node demo uses local memory and invitation keys, without hosted identity or protected panels. Keep this demo on a trusted development network. Use the hosted site for official matches.
+Local Node uses memory by default. Vercel relays guest room requests to the hosted Worker for persistent cross-device play. Use the hosted site for protected administration.
 
 Match access expires after 24 hours. Expired rows without a result are removed on the next room creation. Scored rooms remain stored for reporting. Invited spectators see the match lineup and chat. Imported regulars, local results and backups remain on the device. Clear browser data after using a shared device.
 

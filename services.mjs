@@ -1,11 +1,11 @@
 const publicError=message=>Object.assign(Error(message),{publicMessage:true});
 const encoded=value=>btoa(String.fromCharCode(...new Uint8Array(value))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
 export async function conference(m,env,actor){
- const r=await room({action:"read",id:m.id},env.DB,actor);
+ const r=await room({action:"read",id:m.id,access:m.access},env.DB,actor);
  if(!r.huddle||r.closed||r.huddle.id!==m.call||!env.LIVEKIT_SECRET)throw publicError("Call unavailable. Check the invitation.");
  const now=Math.floor(Date.now()/1000);
  const part=v=>encoded(bytes.encode(JSON.stringify(v)));
- const unsigned=part({alg:"HS256",typ:"JWT"})+"."+part({iss:env.LIVEKIT_KEY,sub:crypto.randomUUID(),name:"Guest "+crypto.randomUUID().slice(0,4),nbf:now-10,exp:Math.min(now+300,Math.floor(r.huddle.until/1000)),video:{roomJoin:true,room:"draft-"+r.huddle.id,canPublish:true,canSubscribe:true,canPublishData:false,canPublishSources:["camera","microphone"]}});
+ const unsigned=part({alg:"HS256",typ:"JWT"})+"."+part({iss:env.LIVEKIT_KEY,sub:crypto.randomUUID(),name:r.role===2?"Organiser":teams[r.role]||"Guest "+crypto.randomUUID().slice(0,4),nbf:now-10,exp:Math.min(now+300,Math.floor(r.huddle.until/1000)),video:{roomJoin:true,room:"draft-"+r.huddle.id,canPublish:true,canSubscribe:true,canPublishData:false,canPublishSources:["camera","microphone"]}});
  const key=await crypto.subtle.importKey("raw",bytes.encode(env.LIVEKIT_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
  return {url:env.LIVEKIT_URL,token:unsigned+"."+encoded(await crypto.subtle.sign("HMAC",key,bytes.encode(unsigned)))};
 }

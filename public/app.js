@@ -21,7 +21,7 @@ try {
 if (
   window.initialRegulars?.length &&
   state.rosterLoaded !== "squad20" &&
-  !location.hash.startsWith("#watch=")
+  !/^#(watch=|[dmwo][A-Za-z0-9_-]{22})/.test(location.hash)
 ) {
   const existing = new Set(state.regulars.map(normalize));
   for (const player of window.initialRegulars) {
@@ -146,10 +146,10 @@ function attendance() {
  </div>
  ${rows ? '<div class="people">' + rows + "</div>" : '<p class="empty">' + (attendanceFilter === "in" ? "Tap All to choose your first player." : "Everyone is in.") + "</p>"}
  <div class="row">${button("Edit regulars", "tab-Roster", "link")}${button("Share attendance", "roll", "link")}</div>`
-     : '<p class="accessNote">Team admins can <a href="/?panel=1">sign in</a> to see their regulars. For a new group, add names below.</p>'
+     : '<p class="accessNote">Add or import names below to start a room.</p>'
  }
  <button class="wide dark" data-live="lobby" ${players.length < 2 ? "disabled" : ""}>Create live room · ${players.length} players</button>
- <p>Admin shares two links. Captains toss in the room. Odd player counts allow one common player.</p>
+ <p>Send a private link to each captain and one watch link to everyone else. No login needed.</p>
  ${controls}</div>
  ${footer(size() + " a side" + (odd ? " + 1 shared" : ""), "next", "One phone · Toss", players.length < 2 || (odd && !shared))}`;
 }
@@ -531,7 +531,7 @@ $("#date").textContent = new Date().toLocaleDateString("en-GB", {
   day: "numeric",
   month: "short",
 });
-if (!location.hash.startsWith("#watch=") && !location.hash.startsWith("#list="))
+if (!/^#(watch=|[dmwo][A-Za-z0-9_-]{22})/.test(location.hash) && !location.hash.startsWith("#list="))
   render();
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   if (navigator.serviceWorker.controller)

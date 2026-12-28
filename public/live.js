@@ -8,6 +8,20 @@ const live = $("#live");
 const hash = new URLSearchParams(location.hash.slice(1));
 let roomId = hash.get("watch"),
   ticket = hash.get("captain");
+// Compact UUIDs stay in the fragment, out of HTTP logs and referrers.
+const packId=id=>btoa(String.fromCharCode(...id.replaceAll("-","").match(/../g).map(h=>parseInt(h,16)))).replaceAll("+","-").replaceAll("/","_").slice(0,22);
+function unpackId(text){
+  const hex=Array.from(atob(text.replaceAll("-","+").replaceAll("_","/")+"=="),c=>c.charCodeAt(0).toString(16).padStart(2,"0")).join("");
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
+}
+const compact=/^#([wdmo])([A-Za-z0-9_-]{22})(?:\.([A-Za-z0-9_-]{22}))?$/.exec(location.hash);
+let access=null;
+if(compact){
+  roomId=unpackId(compact[2]);
+  if(compact[1]==="o")access=sessionStorage.getItem("organiser-"+roomId);
+  else if(compact[1]!=="w" && compact[3])access=unpackId(compact[3]);
+}
+const shortLink=(kind,id,pass)=>location.origin+location.pathname+"#"+kind+packId(id)+(pass?"."+packId(pass):"");
 const roomLink = () => location.origin + location.pathname + "#watch=" + roomId;
 let key = roomId ? localStorage.getItem("seat-" + roomId) : null;
 const act = (label, id, cls = "") =>
@@ -109,7 +123,7 @@ function lobbyBoard(r, available, lists) {
     : status;
   let controls = "";
   if (r.role === 2 && !r.result)
-    controls += grid(
+    controls += r.linkRoom ? '<div class="invites"><b>Send each captain their own private link</b>'+grid(act("Dariya link","dariya","dark")+act("Mishra link","mishra","dark"))+act("Watch link","watch","wide")+'</div>' : grid(
       act("Bidders link", "captain", "dark") + act("Watch link", "watch"),
     );
   if (r.role===2 && r.picks.length && (!r.phase||r.phase==="locked")) controls+=act("Undo last pick","rollback","link");
@@ -281,6 +295,7 @@ async function request(action, fields = {}) {
   const getPanel=action==="panel" && !ownerSession;
   const payload = JSON.stringify({
     ...(ownerSession ? {ownerSession} : {}),
+    ...(typeof access!=="undefined" && access ? {access}:{}),
     ...(requestId ? { requestId } : {}),
     ...(action === "read" && globalThis.voiceAccess
       ? { voiceKey: globalThis.voiceAccess }
@@ -365,7 +380,16 @@ async function request(action, fields = {}) {
   }
   return data;
 }
-function showInvite(captain = false) {
+function showInvite(captain = false, seat=-1) {
+  if(match.linkRoom){
+    const name=seat<0?"Watch the draft":teams[seat];
+    const url=shortLink(seat<0?"w":seat?"m":"d",match.id,match.captainLinks?.[seat]);
+    modal.innerHTML="<h1>"+name+"</h1><p>"+(seat<0?"Watch the toss, picks and chat. No login needed.":"Anyone with this link can pick for "+name+". Send it privately.")+
+      '</p><input id="inviteURL" readonly aria-label="Invite link">'+grid(act("Close","cancel")+act("Copy link","copy","dark"))+
+      (navigator.share?act("Share","send","wide"):"");
+    $("#inviteURL").value=url;
+    modal.showModal();return;
+  }
   const url = roomLink() + (captain ? "&captain=" + match.ticket : "");
   modal.innerHTML =
     "<h1>" +
@@ -424,7 +448,8 @@ function drawRoom() {
     (n) => n !== r.shared && !r.picks.some((p) => p.player === n),
   );
   if (r.lobby) {
-    if (r.role === 2 || ([0, 1].includes(r.role) && ticket))
+    if(r.linkRoom && r.role>=0)sessionStorage.setItem("resume-"+r.id,location.hash);
+    else if (r.role === 2 || ([0, 1].includes(r.role) && ticket))
       sessionStorage.setItem(
         "resume-" + r.id,
         r.role === 2 ? "manage" : ticket,
@@ -462,7 +487,7 @@ function drawRoom() {
     );
     const latest = r.picks.at(-1);
     const label =
-      r.role < 0 ? "Spectator" : r.role === 2 ? "Main admin" : teams[r.role];
+      r.role < 0 ? "Spectator" : r.role === 2 ? (r.linkRoom?"Organiser":"Main admin") : teams[r.role];
     $("#status").textContent = "● Live · " + label;
     $("#board").innerHTML =
       `<div class="pitch"><small>${r.snake ? "Snake" : "Classic"} · ${r.picks.length}/${r.picks.length + available.length} picks</small><h1>${title}</h1>
@@ -532,7 +557,20 @@ async function sync(action = "read", fields = {}) {
       r = current;
     }
     if (r.lobby && action === "create" && modal.open) modal.close();
-    if (r.official && ["create", "join"].includes(action)) {
+    if(r.linkRoom && action==="create"){
+      roomId=r.id;
+      access=fields.access;
+      sessionStorage.setItem("organiser-"+r.id,access);
+      history.replaceState(null,"",shortLink("o",r.id));
+    }
+    if(r.linkRoom && compact && ["d","m"].includes(compact[1]) && !r.canJoin && r.role<0 && !match){
+      main.innerHTML='<h1>Invalid captain link</h1><p>Ask the organiser to resend your private link.</p><a class="access" href="./">Back to Play</a>';
+      return false;
+    }
+    if(r.linkRoom && r.canJoin && action==="read"){
+      r=await request("join");
+    }
+    if (!r.linkRoom && r.official && ["create", "join"].includes(action)) {
       roomId = r.id;
       if (r.lobby) {
         manage = r.role === 2;
@@ -580,6 +618,7 @@ async function sync(action = "read", fields = {}) {
     const finished = r.lobby && r.result && !match?.result;
     match = r;
     if (changed) drawRoom();
+    if(r.linkRoom && action==="create")$("#board .invites")?.scrollIntoView({block:"nearest"});
     if (justTossed) queueToss(r);
     if (finished && action !== "finish") {
       if (modal.open) modal.close();
@@ -591,7 +630,7 @@ async function sync(action = "read", fields = {}) {
     window.refreshConnection?.(r);
     $("#status").textContent =
       "● Live · " +
-      (r.role < 0 ? "Spectator" : r.role === 2 ? "Main admin" : teams[r.role]);
+      (r.role < 0 ? "Spectator" : r.role === 2 ? (r.linkRoom?"Organiser":"Main admin") : teams[r.role]);
     const log = $("#messages");
     if (lastChat !== JSON.stringify(r.chat)) {
       lastChat = JSON.stringify(r.chat);
@@ -697,18 +736,7 @@ document.addEventListener("click", async (e) => {
     if (busy || watching || e.target.disabled) return;
     e.target.disabled = true;
     try {
-      const info = await request("panel");
-      if (watching || page !== "Play") return;
-      if (info.role !== 2) {
-        modal.innerHTML =
-          (info.role < 0
-            ? adminLogin(info.authenticated)
-            : "<h1>Main admin only</h1><p>Ask the organiser for your bidders link.</p>") +
-          act("Close", "cancel");
-        modal.showModal();
-        return;
-      }
-      await sync("create", { lobby: true, players: [...state.players] });
+      await sync("create", { lobby:true,linkRoom:true,access:crypto.randomUUID(),players:[...state.players] });
     } catch (err) {
       notice(err.message);
     } finally {
@@ -841,6 +869,7 @@ document.addEventListener("click", async (e) => {
       showInvite(true);
   } else if (id === "accept") await sync("join", { ticket });
   else if (id === "cancel") modal.close();
+  else if(id==="dariya" || id==="mishra")showInvite(true,id==="dariya"?0:1);
   else if (id === "captain" || id === "watch") showInvite(id === "captain");
   else if (id === "copy") {
     try {

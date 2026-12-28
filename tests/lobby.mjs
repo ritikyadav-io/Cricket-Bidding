@@ -73,3 +73,26 @@ for (const [names, common] of [
 console.log(
   "Private seats, shared toss, alternating picks, common, lock and outcome passed",
 );
+
+const guest={role:-1},access=crypto.randomUUID();
+const msg={action:"create",linkRoom:true,lobby:true,access,requestId:crypto.randomUUID(),players:["A","B","C","D"]};
+const org=await room(msg,null,guest);
+const [d,m]=org.captainLinks;
+assert.notEqual(d,m);
+const op=(key,action,fields={})=>room({id:org.id,action,access:key,...fields},null,guest);
+await assert.rejects(room({...msg,access:crypto.randomUUID()},null,guest));
+const watch=await op(null,"read",{manage:true});
+for(const secret of [access,d,m])assert.ok(!JSON.stringify(watch).includes(secret));
+assert.equal(watch.role,-1);
+await assert.rejects(op(null,"join"));
+await assert.rejects(op(null,"toss",{call:0}));
+assert.equal((await op(d,"join")).role,0);
+assert.equal((await op(m,"join")).role,1);
+const tossed=await op(d,"toss",{call:0});
+const fields={player:"A",index:0};
+await assert.rejects(op(null,"pick",fields));
+await assert.rejects(op(access,"pick",fields));
+await op([d,m][tossed.first],"pick",fields);
+assert.equal((await op(null,"read")).picks.length,1);
+await op(null,"chat",{message:"Hi",name:"Fan"});
+assert.equal((await op(d,"read")).chat.at(-1).message,"Hi");
