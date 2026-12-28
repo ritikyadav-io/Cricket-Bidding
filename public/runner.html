@@ -3,7 +3,7 @@
 *{box-sizing:border-box;touch-action:none;user-select:none}
 body{margin:0;background:#151332;color:white;font: bold 15px system-ui}
 main{max-width:510px;height:100dvh;margin:auto;position:relative;overflow:hidden}
-canvas{width:100%;height:100%;display:block}
+header{pointer-events:none}header button{pointer-events:auto}canvas{width:100%;height:100%;display:block}
 header,footer,section{position:absolute;left:3%;right:3%;display:flex;gap:6px;align-items:center;justify-content:center}
 header{top:2%;justify-content:space-between}
 footer{bottom:max(2%,env(safe-area-inset-bottom))}
@@ -27,7 +27,12 @@ nav button+button{background:#ffae55}
 <footer><button aria-label="Left">←</button><button aria-label="Jump">↑</button><button aria-label="Slide">↓</button><button aria-label="Right">→</button></footer></main>
 <script>
 const $=q=>document.querySelector(q),canvas=$('canvas'),c=canvas.getContext('2d'),names=['Dariya','Mishra'],ink='#231842'
-let mode,hero=0,lane,x,jump,slide,meters,coins,items,next,last,phase,swipe,flash
+const density=Math.min(2,devicePixelRatio||1)
+canvas.width=400*density
+canvas.height=660*density
+c.scale(density,density)
+const speedAt=d=>7+23*(1-Math.exp(-d/880))
+let lastSafe,mode,hero=0,lane,x,jump,slide,meters,coins,items,next,last,phase,swipe,flash
 function best(i,n=0){
  try{const key='gullyBest'+i,v=Math.max(n,+localStorage.getItem(key)||0);localStorage.setItem(key,v);return v}catch{return n}
 }
@@ -43,15 +48,15 @@ function panel(title,info,options){
 }
 function reset(){
  lane=x=jump=slide=meters=coins=phase=flash=0
- items=[];next=30
+ items=[];next=32;lastSafe=0;swipe=null
  populate()
 }
 function menu(){
  reset();mode='menu'
- panel('GULLY RUSH','Swipe or tap • Jump crates, slide under signs, dodge autos. Each samosa adds 10 points.',names.map((name,i)=>[name+' · '+best(i),()=>{hero=i;reset();resume()}]))
+ panel('GULLY RUSH','Swipe sideways to dodge trains. Tap to jump, swipe down to slide. Follow the samosas for +10 each.',names.map((name,i)=>[name+' · '+best(i),()=>{hero=i;reset();resume()}]))
 }
 function resume(){
- mode='run';last=performance.now();$('section').hidden=true;$('#pause').disabled=false
+ swipe=null;mode='run';last=performance.now();$('section').hidden=true;$('#pause').disabled=false
 }
 function pause(){
  if(mode!=='run')return
@@ -73,28 +78,42 @@ onkeydown=e=>{
  if(i>=0){e.preventDefault();move(i)}
  if(e.key==='Escape')mode==='pause'?resume():pause()
 }
-canvas.onpointerdown=e=>{swipe=e;canvas.setPointerCapture(e.pointerId)}
+canvas.onpointerdown=e=>{
+ if(mode!=='run'||!e.isPrimary)return
+ swipe=e;canvas.setPointerCapture(e.pointerId)
+}
+canvas.onpointercancel=()=>swipe=null
 canvas.onpointermove=canvas.onpointerup=e=>{
  if(!swipe||swipe.pointerId!==e.pointerId)return
  const a=e.clientX-swipe.clientX,b=e.clientY-swipe.clientY
- if(Math.max(Math.abs(a),Math.abs(b))<17)return
+ if(Math.max(Math.abs(a),Math.abs(b))<Math.min(16,canvas.clientWidth*.04)){
+   if(e.type==='pointerup'){if(e.timeStamp-swipe.timeStamp<340)move(1);swipe=null}
+   return
+ }
  swipe=null;move(Math.abs(a)>Math.abs(b)?a<0?0:3:b<0?1:2)
 }
 function populate(){
- while(next<meters+110){
-  const safe=Math.floor(Math.random()*3)-1
-  for(let l=-1;l<=1;l++){
-   if(l===safe){for(let j=0;j<3;j++)items.push({l,d:next-7+j*3,k:0})}
-   else if(Math.random()<.84||l===(safe===-1?0:-1))items.push({l,d:next,k:1+Math.floor(Math.random()*3)})
-  }
-  next+=24+Math.random()*9
+ while(next<meters+145){
+  // The marked route never requires more than one lane change per row.
+  const lanes=[-1,0,1]
+  const options=lanes.filter(l=>Math.abs(l-lastSafe)<=1)
+  const safe=options[Math.floor(Math.random()*options.length)]
+  lastSafe=safe
+  const others=lanes.filter(l=>l!==safe)
+  if(Math.random()<.5)others.reverse()
+  const train=next>60&&(next<100||Math.random()<.48)
+  items.push({l:others[0],d:next,k:train?4:1+Math.floor(Math.random()*3)})
+  if(next>155&&Math.random()<Math.min(.88,next/900+.2))
+    items.push({l:others[1],d:next,k:1+Math.floor(Math.random()*3)})
+  for(let j=0;j<5;j++)items.push({l:safe,d:next-14+j*3.5,k:0})
+  next+=Math.max(28,speedAt(next+50)*1.32)+Math.random()*6
  }
 }
 function height(){return 100*4*jump*(.78-jump)/(.78*.78)}
 function tick(dt){
- const speed=Math.min(24,11+meters/95)
- meters+=speed*dt;phase+=speed*dt*1.2
- x+=Math.sign(lane-x)*Math.min(Math.abs(lane-x),dt*8)
+ const speed=speedAt(meters)
+ meters+=speed*dt;phase+=dt*(8+speed*.38)
+ x+=Math.sign(lane-x)*Math.min(Math.abs(lane-x),dt*9)
  jump=Math.max(0,jump-dt);slide=Math.max(0,slide-dt);flash=Math.max(0,flash-dt)
  populate()
  for(const o of items){
@@ -105,7 +124,7 @@ function tick(dt){
   if(o.k===1&&height()>40||o.k===2&&slide)continue
   mode='over'
   const score=Math.floor(meters)+coins*10
-  panel(['','BOXED OUT!','BONK!','AUTO CORRECT!'][o.k],names[hero]+' • '+score+' points • Best '+best(hero,score),[['Run again',()=>{reset();resume()}],['Switch player',menu]])
+  panel(['','BOXED OUT!','BONK!','AUTO CORRECT!','MISSED THE EXPRESS!'][o.k],names[hero]+' • '+score+' points • Best '+best(hero,score),[['Run again',()=>{reset();resume()}],['Switch player',menu]])
   return
  }
  items=items.filter(o=>!o.done)
@@ -118,12 +137,18 @@ function runner(i,pos){
  rect(-35,-9,70,13,'#180f4155',8)
  const running=mode!=='menu',step=running?Math.sin(phase):0,color=i?'#ff7834':'#00d8bd'
  c.translate(0,running?-height()-Math.abs(step)*5:0)
- if(running&&slide)c.scale(1,.45)
+ if(running)c.rotate((lane-x)*.19)
+ if(running&&slide){c.translate(-21,-6);c.rotate(.83);c.scale(.85,.52)}
  for(const a of [-1,1]){
-  c.save();c.translate(a*10,-41);c.rotate(a*(.15+step*.45))
-  rect(-7,0,14,36,ink,6);rect(-10,28,21,12,'white',6);rect(-10,35,21,5,color,3);c.restore()
-  c.save();c.translate(a*18,-75);c.rotate(-a*(.5+step*.6))
-  rect(-7,0,14,35,'#bc633f',7);rect(-9,-5,18,21,color,7);c.restore()
+  const stride=jump?a*.7:step*a
+  c.save();c.translate(a*10,-41);c.rotate(-a*.12+stride*.24)
+  rect(-7,-3,14,25,ink,6)
+  c.translate(0,18);c.rotate(a*.18-stride*.37)
+  rect(-6,-2,12,22,'#303058',5)
+  rect(-10,12,20,12,'white',5);rect(-10,19,20,5,color,3);c.restore()
+  c.save();c.translate(a*17,-75);c.rotate(-a*(jump?1.8:.48+stride*.27))
+  rect(-9,-5,18,23,color,7);c.translate(0,14);c.rotate(a*(.62+stride*.72))
+  rect(-6,-2,12,21,'#bc633f',6);rect(-7,9,14,5,'#fff5cc',2);c.restore()
  }
  rect(-21,-83,42,49,ink,10);rect(-20,-83,40,44,color,10)
  label(i?'07':'11',-50,21,ink)
@@ -132,8 +157,10 @@ function runner(i,pos){
  if(!running)label(names[i],-139,17)
  c.restore()
 }
+// A train approaches faster than the road. Its nose meets the runner at d.
+function depth(o){return (o.d-meters)*(o.k===4?1.65:1)}
 function object(o){
- const s=14/(14+o.d-meters)
+ const s=14/(14+depth(o))
  c.save();c.translate(200+112*o.l*s,205+319*s);c.scale(s,s)
  rect(-41,-6,82,10,'#1f12394d',5)
  if(!o.k){
@@ -144,6 +171,30 @@ function object(o){
  }else if(o.k===2){
   for(const a of [-47,41])rect(a,-134,6,134,ink)
   rect(-51,-139,102,66,'#7224b9',7);label('↓',-88,47)
+ }else if(o.k===4){
+  const rear=14/(14+depth(o)+14)/s
+  const edge=o.l>0?-49:49
+  const far=edge*rear+112*o.l*(rear-1)
+  const top=-319+128*rear
+  poly('#384268',edge,-191,far,top,far,-319+319*rear,edge,-6)
+  for(let j=0;j<5;j++){
+   const t=j/5,u=t+.14
+   const point=(v,h)=>[edge+(far-edge)*v,-319+(319+h)*(1+(rear-1)*v)]
+   poly('#ffda88',...point(t,-155),...point(u,-155),...point(u,-98),...point(t,-98))
+  }
+  rect(-47,-44,94,44,ink,8)
+  rect(-50,-194,100,178,'#dbe6ff',16)
+  rect(-47,-190,94,111,'#142441',14)
+  rect(-40,-158,80,64,'#46769c',6)
+  poly('#689bb9',-40,-158,27,-158,-22,-94,-40,-94)
+  rect(-3,-158,6,67,ink)
+  label('EXPRESS',-168,14,'#ffc545')
+  rect(-50,-76,100,42,'#e43949',5)
+  for(const a of [-33,33]){
+   c.shadowColor='#ffe869';c.shadowBlur=18
+   rect(a-10,-65,20,20,'#fffcdc',10);c.shadowBlur=0
+  }
+  rect(-14,-29,28,19,ink,4)
  }else{
   rect(-44,-129,88,125,'#058676',14);rect(-47,-135,94,45,'#ffbe19',14)
   rect(-39,-113,78,51,ink,8);rect(-32,-106,64,33,'#514177',4)
@@ -162,7 +213,19 @@ function draw(){
   for(let j=0;j<3;j++)rect(i*21+4,210-h+j*13,6,6,'#ffc293')
  }
  rect(0,205,400,455,'#ff9762')
- poly('#493879',179,205,221,205,446,660,-46,660)
+ const road=c.createLinearGradient(0,205,0,660)
+ road.addColorStop(0,'#957593');road.addColorStop(1,'#242843')
+ poly(road,200,205,450,660,-50,660)
+ for(const l of [-112,0,112]){
+  for(let j=0;j<38;j++){
+   const scale=14/(14+j*2.8-meters%2.8-7)
+   rect(200+(l-44)*scale,205+319*scale,88*scale,6*scale,'#2b253b99')
+  }
+  for(const rail of [l-29,l+29]){
+   poly('#1c243a',200,205,200+(rail-3)*1.43,660,200+(rail+4)*1.43,660)
+   poly('#c1b9c7',200,205,200+(rail-2)*1.43,660,200+(rail+1)*1.43,660)
+  }
+ }
  for(const a of [-1,1]){
   for(let j=10;j>=0;j--){
    const s=14/(14+j*10-meters%10)
@@ -170,7 +233,7 @@ function draw(){
    rect(-160,-250,160,250,['#ef4772','#0db2be','#f88932'][(j+Math.floor(meters/10)+(a+1))%3])
    rect(-141,-123,132,123,ink);rect(-145,-224,122,65,'#412978')
    for(let k=0;k<6;k++)rect(-150+k*26,-150,26,39,k%2?'#ffdf85':'#fe4869',5)
-   c.translate(-84,-181)
+   c.translate(-84,-181);c.scale(-a,1)
    label(['CHAI','LASSI','CHAAT','MOMO'][(j+Math.floor(meters/10)+a+1)%4],0,24,'#ffea94')
    c.restore()
   }
@@ -180,10 +243,19 @@ function draw(){
   }
  }
  if(mode==='menu'){runner(0,122);runner(1,278)}
- else{items.slice().sort((a,b)=>b.d-a.d).forEach(object);runner(hero,200+x*112)}
+ else{items.slice().sort((a,b)=>depth(b)-depth(a)).forEach(object);runner(hero,200+x*112)}
+ const oncoming=items.find(o=>o.k===4&&o.d>meters&&o.d-meters<speedAt(meters)*1.65)
+ if(mode==='run'&&oncoming){
+  c.save();c.translate(200+112*oncoming.l,151)
+  rect(-46,-24,92,35,'#961532',12)
+  label('TRAIN !',0,17)
+  poly('#961532',-10,9,10,9,0,21)
+  c.restore()
+ }
  if(flash>0){
   c.save();c.translate(200+x*112,350-100*(.23-flash));label('+10',0,28,'#ffed6c');c.restore()
  }
+ $('header b').textContent=mode==='menu'?'GULLY RUSH':Math.round(speedAt(meters)*3.6)+' km/h'
  $('output').textContent=Math.floor(meters)+' m  ▲ '+coins
  $('output').style.color=flash?'gold':'white'
 }
