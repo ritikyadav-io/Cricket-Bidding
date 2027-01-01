@@ -24,8 +24,11 @@ const types = {
   ttf: "font/ttf",
   webmanifest: "application/manifest+json",
 };
+const hosted=Boolean(process.env.VERCEL || process.env.PRIME_RELAY==="1");
 const server = createServer(async (req, res) => {
-  if ((process.env.VERCEL || process.env.PRIME_RELAY==="1") && await relay(req,res))return;
+  // Static files in public/ win over Node routes on Vercel.
+  if (hosted && req.url.split("?")[0]==="/api/regulars") req.url="/regulars.js";
+  if (hosted && await relay(req,res))return;
   if (req.url.startsWith("/api/weather?")) {
     const result = await conditions(new URL(req.url, "http://localhost"));
     res.writeHead(result.status, Object.fromEntries(result.headers));
@@ -91,6 +94,7 @@ const server = createServer(async (req, res) => {
           ";"
         : await readFile(new URL("./public/" + file, import.meta.url));
     if(file==="index.html"){
+      if(hosted)bytes=bytes.toString().replace('src="regulars.js"', 'src="/api/regulars"');
       // A slow poster host must not hold the entire first page for eight seconds.
       // The original markup can fetch the artwork while scripts load.
       let timer;

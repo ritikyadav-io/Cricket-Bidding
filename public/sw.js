@@ -1,4 +1,4 @@
-const key = "prime-v51";
+const key = "prime-v52";
 const art = "https://prime-duel-cricket-726.lustrousbegonia8.chatgpt.site/rivals.webp";
 self.addEventListener("install", event => {
   event.waitUntil((async()=>{
@@ -58,6 +58,11 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+  if(url.pathname==="/api/regulars"){
+    // Previously loaded names are stored in the local draft.
+    e.respondWith(fetch(e.request).catch(()=>caches.match("./regulars.js")));
+    return;
+  }
   if (/^\/(?:api\/|signin-with-chatgpt|signout-with-chatgpt|match-page|match-sync|push\/)/.test(url.pathname)) return;
   if (
     e.request.mode !== "navigate" &&
