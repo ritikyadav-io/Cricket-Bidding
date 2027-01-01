@@ -188,7 +188,7 @@ function lobbyBoard(r, available, lists) {
           .join("") +
         "</details>"
       : "") +
-    squads +
+    matchUI.squads(squads,"live") +
     (r.phase ? act("Share squads", "squads", "wide") : "");
   if ($("#seatLogin"))
     $("#seatLogin").onclick = () =>
@@ -216,7 +216,7 @@ function lobbyBoard(r, available, lists) {
       ? act("Choose common player", "common", "wide") +
         "<p>Otherwise the last player joins both teams.</p>"
       : "") +
-    (r.role === 2 && !r.result ? act("Close room", "end", "link") : "");
+    (r.role === 2 && !r.result ? act("Close room · hold to confirm", "end", "link") : "");
 }
 function notice(msg) {
   const el = $("#notice");

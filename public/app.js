@@ -121,13 +121,13 @@ function attendance() {
       const present = selected.has(p);
       if (attendanceFilter !== "all" && present !== (attendanceFilter === "in"))
         return "";
-      return `<button data-action="toggle-${i}" aria-pressed="${present}"><span aria-hidden="true">${present ? "✓" : "+"}</span><b>${esc(p)}</b></button>`;
+      return `<button data-action="toggle-${i}" aria-pressed="${present}"><span aria-hidden="true">${matchUI.icon(present?"check":"plus")}</span><b>${esc(p)}</b></button>`;
     })
     .join("");
   return `<div class="attendance">
- <div class="row"><h1>Who's playing?</h1><span class="count">${players.length + 2} in</span></div>
+ <div class="row pickTitle"><h1>Who’s in?</h1><span class="count" aria-live="polite">${players.length+2} playing</span>${matchUI.search()}</div>
  ${pausedGame ? '<div class="savedRound"><span>Saved · '+["","Toss","Draft","Squads"][pausedGame.stage]+'</span>'+button("Resume","resumeGame","link")+'</div>':""}
- <p>Both captains are in. Pick at least two more players, then create a live room or toss on one phone.</p>
+ <p>${players.length<2?"Both captains are in. Pick "+(2-players.length)+" more.":size()+" a side"+(odd?" · One shared player":"")+" · Tap names to edit."}</p>
  ${
    count
      ? `<div class="checkTabs" aria-label="Filter regulars">${[
@@ -145,7 +145,7 @@ function attendance() {
  ${button(selected.size === count ? "Clear all" : "Select all", selected.size === count ? "none" : "all", "link")}
  </div>
  ${rows ? '<div class="people">' + rows + "</div>" : '<p class="empty">' + (attendanceFilter === "in" ? "Tap All to choose your first player." : "Everyone is in.") + "</p>"}
- <div class="row">${button("Edit regulars", "tab-Roster", "link")}${button("Share attendance", "roll", "link")}</div>`
+ <p id="searchEmpty" hidden>No matching players.</p><div class="row">${button("Edit regulars", "tab-Roster", "link")}${button("Share attendance", "roll", "link")}</div>`
      : '<p class="accessNote">Add or import names below to start a room.</p>'
  }
  ${controls}</div>
@@ -172,7 +172,7 @@ function toss() {
       )
     );
   return (
-    `<div class="center"><h1>First pick toss</h1><p>Call either side before flipping.</p>${medallion(state.call)}</div>
+    `<div class="center"><h1>Toss for first pick</h1><p>Call either side before flipping.</p>${medallion(state.call)}</div>
   <label>Who calls?<select id="caller"><option>Prime Dariya</option><option ${state.caller ? "selected" : ""}>Prime Mishra</option></select></label>
   ${grid(["Heads", "Tails"].map((v, j) => button(v, "call-" + j, state.call === j ? "dark" : "")).join(""))}
   <label>Pick order<select><option>Classic · A B A B</option><option ${state.snake ? "selected" : ""}>Snake · A B B A</option></select></label>
@@ -221,7 +221,7 @@ function draft(locked = false) {
             .join(""),
         )
   }
-  ${grid(
+  ${matchUI.squads(grid(
     squads()
       .map(
         (list, i) =>
@@ -232,7 +232,7 @@ function draft(locked = false) {
           "</section>",
       )
       .join(""),
-  )}
+  ),"local")}
   ${state.shared ? "<p>Shared player · " + esc(state.shared) + "</p>" : ""}
   ${n ? button("Pick history", "log", "link") : ""}
   ${done && !locked ? button("Trade players", "trade", "link") : ""}
@@ -272,11 +272,8 @@ function render() {
     stages
       .map((s, i) => (i === state.stage ? "<strong>" + s + "</strong>" : s))
       .join("<i></i>") +
-    '</nav><div class="banner">' +
-    jersey(0) +
-    jersey(1) +
-    '<div class="vs">VS</div></div>' +
-    (state.stage ? '<div class="roundNav">'+button("← Players","playersHome","link")+button("Restart","reset","link")+'</div>' :
+    '</nav>' + (state.stage?'':matchUI.hero()) +
+    (state.stage ? '<div class="roundNav">'+button(matchUI.icon("back")+" Players","playersHome","link")+button("Restart","reset","link")+'</div>' :
       "") +
     [
       attendance,
@@ -285,9 +282,10 @@ function render() {
       () =>
         draft(true) +
         button("Download poster", "poster", "link") +
-        button("Play again with these players", "again", "link") +
+        button("Play again", "again", "link") +
         footer(size() + " a side", "share", "Share squads"),
     ][state.stage]();
+  matchUI.mount();
 }
 function show(title, body, action, label) {
   modal.innerHTML =
@@ -357,7 +355,7 @@ document.onsubmit = (e) => {
   if(e.target.id==="ownerForm") return;
   e.preventDefault();
 
-  add($("main input").value);
+  add($("main form input").value);
   if (!modal.open) $("main form input")?.focus();
 };
 document.onchange = (e) => {

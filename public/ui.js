@@ -71,7 +71,10 @@ function menuOpen(open) {
   scoresButton.textContent = "Live cricket scores";
   scoresButton.onclick = () => menuOpen(false);
   drawer.append(scoresButton);
+  const box=menuButton.getBoundingClientRect();
   drawer.showModal();
+  const origin=drawer.getBoundingClientRect();
+  drawer.style.transformOrigin=(box.left+box.width/2-origin.left)+"px "+(box.top+box.height/2-origin.top)+"px";
 }
 menuButton.onclick = () => menuOpen(!drawer.open);
 drawer.oncancel = () => menuOpen(false);

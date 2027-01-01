@@ -1,4 +1,4 @@
-const key = "prime-v50";
+const key = "prime-v51";
 const art = "https://prime-duel-cricket-726.lustrousbegonia8.chatgpt.site/rivals.webp";
 self.addEventListener("install", event => {
   event.waitUntil((async()=>{
@@ -28,6 +28,7 @@ self.oninstall = (e) =>
           "admin.js",
           "plan.js",
           "ui.js",
+          "motion.js",
           "features.js",
           "cup.js",
           "runner.html",

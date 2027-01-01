@@ -27,11 +27,11 @@ function tabs() {
 }
 function roster() {
   return (
-    "<h1>Player roster</h1><p>" +
+    "<h1>Players</h1><p>" +
     state.regulars.length +
     " regulars · " +
     state.players.length +
-    ' playing alongside the captains</p><input type="search" placeholder="Search players" aria-label="Search players">' +
+    ' selected</p><input type="search" placeholder="Search players" aria-label="Search players">' +
     (state.stage === 0
       ? grid(button("Select all", "all") + button("Clear lineup", "none"))
       : "<p>Attendance is locked for this draft.</p>") +
